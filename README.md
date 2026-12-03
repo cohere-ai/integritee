@@ -131,25 +131,49 @@ empty policy admits nothing, which is what revoking withdrawn targets looks
 like. The run fails only when *no* requested type matched anything, since then
 no policy it produced could admit a node at all.
 
+### Policy manifest
+
+`attestation-policy/policy-manifest.yaml` (schema v2) lists one target per
+confidential model, derived from Blobheart by `derive-manifest`. Every target
+records its `model`, `provider`, `machine_type`, initdata and the Blobheart
+commits it came from. What it boots depends on the provider:
+
+- GCP and Azure models run as peer pods, so a target names its pod VM image in
+  `podvm_image_tag`.
+- OCI models aren't peer pods, so a target names its Kata guest release in
+  `kata_guest_digest`, the `kata-guest` OCI manifest digest from the pod's
+  `io.katacontainers.config.hypervisor.guest` annotation. OCI targets are
+  derived but not yet appraised by any policy.
+
+Readers upgrade a v0 or v1 manifest on load; `validate-manifest` accepts only
+the current version.
+
 ### Machine types
 
 Hardware facts live in
 `.github/actions/generate-policy/generate_policy/machine-types.yaml`, keyed by
 the manifest's `machine_type` rather than repeated on every target:
 
-- `platform` (`gcp`, `azure`) and `tee` (`tdx`, `snp`) decide which policies can
-  appraise a target. ITA appraises TDX evidence, so a target on anything else is
-  skipped with a notice instead of measured, before any baseline lookup that
-  would fail for it. The Trustee renderer maps the pair to a verifier -- today
-  `(azure, snp)` to `az-snp-vtpm` -- and skips a pair it has no section for.
+- `provider` (`gcp`, `azure`, `oci`) and `tee` (`tdx`, `snp`) decide which
+  policies can appraise a target. ITA appraises GCP TDX evidence, so a target
+  on anything else is skipped with a notice instead of measured, before any
+  baseline lookup that would fail for it. The Trustee renderer maps the pair to
+  a verifier -- today `(azure, snp)` to `az-snp-vtpm` -- and skips a pair it
+  has no section for.
 - `ram_gib` feeds `cvm-measure tdx --ram`, since MRTD covers the RAM topology
-  through the TD Handover Block.
+  through the TD Handover Block. On OCI it is the memory Kata gives QEMU,
+  passed to cvm-measure in MiB.
+
+OCI models aren't peer pods, so an OCI entry is a fixed pod shape, named after
+Blobheart's node profile (`1xB200` to `8xB200`). It also records `gpus`, the
+`vcpus` Kata gives QEMU, and `platforms`: the host facts `cvm-measure
+kata-tdx` takes as its `--platform` file.
 
 Adding an entry does not create a policy target. Targets come from the manifest;
 the table is consulted only for the machine types they name, and an unknown one
 fails generation.
 
-Adding a platform means a row here plus, for Trustee, confirming which verifier
+Adding a provider means a row here plus, for Trustee, confirming which verifier
 upstream routes that evidence to. The key cannot be inferred from the pair:
 `(azure, tdx)` would take `az-tdx-vtpm` rather than `tdx`, because a vTPM
 platform emits PCRs alongside the TD quote, which is a different claim shape

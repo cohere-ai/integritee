@@ -4,6 +4,11 @@
 Confidential model IDs come from Blobheart's declarative model catalog. Each
 listed generated directory is rendered with kustomize, and all target data is
 read from the single confidential StatefulSet in that rendered output.
+
+GCP and Azure models run as peer pods, so their pod spec names the pod VM
+image and machine type in Kata annotations. OCI models aren't peer pods: a pod
+names its Kata guest release by digest instead, and its machine type is the
+pod shape, built from the model's GPU label and GPU count.
 """
 
 from __future__ import annotations
@@ -79,7 +84,21 @@ RENDERED_PATHS = {
         "io.katacontainers.config.hypervisor.cc_init_data",
     ),
     "runtime_class": ("spec", "template", "spec", "runtimeClassName"),
+    "kata_guest_digest": (
+        "spec",
+        "template",
+        "metadata",
+        "annotations",
+        "io.katacontainers.config.hypervisor.guest",
+    ),
+    "gpu": ("metadata", "labels", "cohere.com/gpu"),
 }
+CONTAINERS_PATH = ("spec", "template", "spec", "containers")
+GPU_RESOURCE = "nvidia.com/gpu"
+# cohere.com/gpu label values, by the GPU name in Blobheart's node profiles
+# (<gpus>x<gpu>), which OCI machine types are named after.
+GPU_NAMES = {"b200": "B200"}
+KATA_GUEST_DIGEST_RE = re.compile(r"sha256:[0-9a-f]{64}")
 
 
 def run_command(
@@ -343,8 +362,6 @@ def extract_target_fields(
             f"'{workload_name}', expected '{model_id}'"
         )
     provider = _required_rendered_text(model_id, workload, "provider")
-    machine_type = _required_rendered_text(model_id, workload, "machine_type")
-    image = _required_rendered_text(model_id, workload, "podvm_image")
     initdata = _required_rendered_text(model_id, workload, "initdata")
     runtime_class = _required_rendered_text(model_id, workload, "runtime_class")
 
@@ -362,6 +379,13 @@ def extract_target_fields(
             f"'{expected_runtime}'"
         )
 
+    if provider == "oci":
+        machine_type = _oci_machine_type(model_id, workload)
+        guest_digest = _kata_guest_digest(model_id, workload)
+    else:
+        machine_type = _required_rendered_text(model_id, workload, "machine_type")
+        image = _required_rendered_text(model_id, workload, "podvm_image")
+
     try:
         target_provider(
             {"provider": provider, "machine_type": machine_type},
@@ -373,12 +397,64 @@ def extract_target_fields(
             f"model '{model_id}': invalid provider/machine type: {error}"
         ) from error
 
+    if provider == "oci":
+        image_field = {"kata_guest_digest": guest_digest}
+    else:
+        image_field = {
+            "podvm_image_tag": _podvm_image_tag(model_id, provider, image),
+        }
+
     return {
         "provider": provider,
         "machine_type": machine_type,
-        "podvm_image_tag": _podvm_image_tag(model_id, provider, image),
+        **image_field,
         "initdata": initdata,
     }
+
+
+def _kata_guest_digest(model_id: str, workload: dict) -> str:
+    """The Kata guest release a pod boots, by its OCI manifest digest."""
+    digest = _required_rendered_text(model_id, workload, "kata_guest_digest")
+    if not KATA_GUEST_DIGEST_RE.fullmatch(digest):
+        raise ValueError(
+            f"model '{model_id}': field "
+            f"'{'.'.join(RENDERED_PATHS['kata_guest_digest'])}' "
+            f"is not sha256:<64 hex>: '{digest}'"
+        )
+    return digest
+
+
+def _oci_machine_type(model_id: str, workload: dict) -> str:
+    """Rebuild the node profile name, <gpus>x<gpu>, from the pod spec."""
+    label = _required_rendered_text(model_id, workload, "gpu")
+    gpu = GPU_NAMES.get(label)
+    if gpu is None:
+        raise ValueError(
+            f"model '{model_id}': unsupported field "
+            f"'{'.'.join(RENDERED_PATHS['gpu'])}' value '{label}'"
+        )
+
+    containers: object = workload
+    for part in CONTAINERS_PATH:
+        containers = containers.get(part) if isinstance(containers, dict) else None
+    if not isinstance(containers, list):
+        raise ValueError(
+            f"model '{model_id}': missing field '{'.'.join(CONTAINERS_PATH)}'"
+        )
+    gpus = 0
+    for container in containers:
+        resources = container.get("resources") if isinstance(container, dict) else None
+        limits = resources.get("limits") if isinstance(resources, dict) else None
+        value = limits.get(GPU_RESOURCE) if isinstance(limits, dict) else None
+        if value is None:
+            continue
+        # Quantities may render as int or string; only plain integers count.
+        if isinstance(value, bool) or not re.fullmatch(r"[0-9]+", str(value)):
+            raise ValueError(
+                f"model '{model_id}': invalid {GPU_RESOURCE} limit '{value}'"
+            )
+        gpus += int(value)
+    return f"{gpus}x{gpu}"
 
 
 def resolve_local_ref(root: Path) -> str:
@@ -464,7 +540,11 @@ def derive_manifest(
                 "model": model_id.removesuffix(CC_SUFFIX),
                 "provider": fields["provider"],
                 "machine_type": fields["machine_type"],
-                "podvm_image_tag": fields["podvm_image_tag"],
+                **{
+                    field: fields[field]
+                    for field in ("podvm_image_tag", "kata_guest_digest")
+                    if field in fields
+                },
                 "initdata_file": initdata_file,
                 "initdata_sha384": initdata_sha384,
                 "added": datetime.date.today().isoformat(),

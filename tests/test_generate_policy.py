@@ -20,9 +20,18 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 ACTION_ROOT = REPO_ROOT / ".github" / "actions" / "generate-policy"
 sys.path.insert(0, str(ACTION_ROOT))
 
-# The schema of machine-types.yaml. Changing the table's structure means
-# updating this set and the table; nothing else should need to name a field.
-MACHINE_TYPE_FIELDS = {"platform", "tee", "ram_gib"}
+# The schema of machine-types.yaml, by provider. Changing the table's structure
+# means updating these sets and the table; nothing else should need to name a
+# field.
+MACHINE_TYPE_FIELDS = {
+    "gcp": {"provider", "tee", "ram_gib"},
+    "azure": {"provider", "tee", "ram_gib"},
+    "oci": {"provider", "tee", "ram_gib", "gpus", "vcpus", "platforms"},
+}
+# cvm-measure's --platform file format, which each OCI platforms entry follows.
+OCI_PLATFORM_FIELDS = {
+    "name", "cpuid_1_eax", "cpuid_1_edx", "phys_bits", "guest_phys_bits", "gpu_bars",
+}
 
 from generate_policy import fetch  # noqa: E402
 from generate_policy import generate  # noqa: E402
@@ -57,26 +66,47 @@ def test_every_machine_type_declares_the_expected_fields():
     assert table, "machine-types.yaml must not be empty"
 
     mismatched = {
-        machine_type: sorted(set(entry) ^ MACHINE_TYPE_FIELDS)
+        machine_type: sorted(set(entry) ^ MACHINE_TYPE_FIELDS[entry["provider"]])
         for machine_type, entry in table.items()
-        if set(entry) != MACHINE_TYPE_FIELDS
+        if set(entry) != MACHINE_TYPE_FIELDS[entry["provider"]]
     }
     assert not mismatched, (
-        f"machine-types.yaml entries disagree with the expected schema "
-        f"{sorted(MACHINE_TYPE_FIELDS)}: {mismatched}"
+        f"machine-types.yaml entries disagree with the expected schema: "
+        f"{mismatched}"
     )
 
 
-def test_manifest_contract_v0_v1_boundary():
-    assert manifest_contract.SCHEMA_VERSION == 1
-    for version in (None, 2):
+def test_oci_machine_types_are_fixed_pod_shapes():
+    table = manifest_contract.load_machine_types()
+    oci = {name: entry for name, entry in table.items() if entry["provider"] == "oci"}
+
+    assert sorted(oci) == ["1xB200", "2xB200", "4xB200", "8xB200"]
+    for name, entry in oci.items():
+        assert name == f"{entry['gpus']}xB200"
+        assert entry["tee"] == "tdx"
+        assert entry["platforms"]
+        assert all(set(p) == OCI_PLATFORM_FIELDS for p in entry["platforms"])
+    # Kata's memory sizes are not whole GiB; ram_gib reads them to the MiB.
+    assert [manifest_contract.ram_mib(oci[name]) for name in sorted(oci)] == [
+        396032, 789248, 1575680, 3148544,
+    ]
+    assert manifest_contract.ram_mib(table["a3-highgpu-1g"]) == 234 * 1024
+
+
+def test_manifest_contract_version_boundaries():
+    assert manifest_contract.SCHEMA_VERSION == 2
+    for version in (None, 3, 1.0, True):
         with pytest.raises(ValueError, match="unsupported manifest schema_version"):
             manifest_contract.schema_version(
                 {"schema_version": version, "targets": []}
             )
+    assert manifest_contract.schema_version({"targets": []}) == 0
+    assert manifest_contract.schema_version(
+        {"schema_version": 1, "targets": []}
+    ) == 1
     with pytest.raises(ValueError, match="'sources' is a required property"):
         manifest_contract.manifest_targets(
-            {"schema_version": 1, "targets": [{"model": "cmp-l"}]}
+            {"schema_version": 2, "targets": [{"model": "cmp-l"}]}
         )
 
     machine_types = manifest_contract.load_machine_types()
@@ -85,10 +115,9 @@ def test_manifest_contract_v0_v1_boundary():
     assert manifest_contract.target_provider(
         legacy_target, machine_types, 0
     ) == "gcp"
-    with pytest.raises(ValueError, match="provider is required"):
-        manifest_contract.target_provider(
-            legacy_target, machine_types, manifest_contract.SCHEMA_VERSION
-        )
+    for version in (1, manifest_contract.SCHEMA_VERSION):
+        with pytest.raises(ValueError, match="provider is required"):
+            manifest_contract.target_provider(legacy_target, machine_types, version)
     with pytest.raises(ValueError, match="does not match"):
         manifest_contract.target_provider(
             {**legacy_target, "provider": "azure"},
@@ -432,7 +461,7 @@ def _unsupported_machine_type() -> str:
     return next(
         machine_type
         for machine_type, entry in generate.load_machine_types().items()
-        if (entry["platform"], entry["tee"]) not in ita.SUPPORTED_PLATFORMS
+        if (entry["provider"], entry["tee"]) not in ita.SUPPORTED_PLATFORMS
     )
 
 
@@ -1268,6 +1297,65 @@ def test_each_renderer_sees_only_what_it_appraises(
         "::notice::Skipping cmp-l-snp: tdx appraises tdx"
         in capsys.readouterr().out
     )
+
+
+def test_oci_targets_are_skipped_until_a_renderer_appraises_them(
+    tmp_path,
+    monkeypatch,
+    capsys,
+):
+    """OCI targets reach the manifest before any policy covers them.
+
+    Both real renderers skip one with a notice rather than failing the run or
+    measuring it, so OCI models can land in Blobheart ahead of their policy.
+    """
+    from generate_policy.trustee import TrusteeRenderer
+
+    digest = "a" * 96
+    manifest = tmp_path / "manifest.yaml"
+    manifest.write_text(
+        "schema_version: 2\n"
+        "targets:\n"
+        "  - model: cmp-l-oci\n"
+        "    provider: oci\n"
+        "    machine_type: 2xB200\n"
+        f"    kata_guest_digest: sha256:{'b' * 64}\n"
+        f"    initdata_file: initdata/{digest}.toml\n"
+        f"    initdata_sha384: {digest}\n"
+        f"    sources: [{'b' * 40}]\n"
+    )
+    renderers = [
+        ita.ItaRenderer(
+            baselines_repo="owner/repo",
+            output_dir=tmp_path / "out",
+            last_rims_file=None,
+            rim_namespace="test",
+            version="",
+            nonce=False,
+        ),
+        TrusteeRenderer(output_dir=tmp_path / "out", policy_version=""),
+    ]
+    for renderer in renderers:
+        monkeypatch.setattr(
+            renderer,
+            "render",
+            lambda targets, context, name=renderer.name: generate.RenderResult(
+                outputs={},
+                predicate_targets={r.index: {name: True} for r in targets},
+            ),
+        )
+
+    with pytest.raises(SystemExit):
+        generate.generate_policy(
+            manifest_file=manifest,
+            podvm_image="ghcr.io/owner/podvm",
+            artifacts_dir=tmp_path / "artifacts",
+            renderers=renderers,
+        )
+
+    out = capsys.readouterr()
+    assert out.out.count("::notice::Skipping cmp-l-oci:") == 2
+    assert "no manifest target matched any requested policy type" in out.err
 
 
 def test_a_run_covering_nothing_fails(tmp_path, capsys):

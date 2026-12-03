@@ -48,8 +48,10 @@ jobs:
         with:
           manifest-file: .github/workflows/test-actions/generate-policy/policy-manifest.yaml
 
-      # The manifest carries one GCP TDX target and one Azure SNP target, so
-      # each renderer has something to skip as well as something to cover.
+      # The manifest carries one GCP TDX target, one Azure SNP target and one
+      # OCI TDX target, so each renderer has something to skip as well as
+      # something to cover. No renderer appraises OCI yet, so it is skipped by
+      # both rather than failing the run.
       - name: Generate ITA policy only
         id: generate-ita
         uses: ./.github/actions/generate-policy
@@ -183,6 +185,9 @@ jobs:
 
           assert "cvm_measure_version" in predicate, "predicate missing cvm_measure_version"
           assert predicate["targets"], "predicate missing targets"
+          assert not [t for t in predicate["targets"] if t["provider"] == "oci"], (
+              "an OCI target was measured, but no renderer appraises OCI yet"
+          )
 
           # A target appears once however many services appraise it, so each
           # count is the number of entries carrying that service's data.

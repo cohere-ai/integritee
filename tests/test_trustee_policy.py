@@ -470,9 +470,10 @@ def test_rendered_lines_stay_well_under_the_regorus_column_cap(tmp_path):
 @pytest.mark.parametrize(
     "machine, appraisable",
     [
-        ({"platform": "azure", "tee": "snp"}, True),
-        ({"platform": "gcp", "tee": "tdx"}, False),
-        ({"platform": "azure", "tee": "tdx"}, False),
+        ({"provider": "azure", "tee": "snp"}, True),
+        ({"provider": "gcp", "tee": "tdx"}, False),
+        ({"provider": "azure", "tee": "tdx"}, False),
+        ({"provider": "oci", "tee": "tdx"}, False),
     ],
 )
 def test_only_platforms_with_a_section_are_appraised(machine, appraisable):
@@ -484,7 +485,7 @@ def test_only_platforms_with_a_section_are_appraised(machine, appraisable):
     """
     reason = trustee.TrusteeRenderer(
         output_dir=Path("/nonexistent"), policy_version=POLICY_VERSION,
-    ).cannot_appraise(machine["platform"], machine)
+    ).cannot_appraise(machine["provider"], machine)
 
     assert (reason is None) is appraisable
 
@@ -580,7 +581,7 @@ def test_renderer_measures_azure_targets_and_records_what_it_pinned(
     ]
     # The machine table entry reaches the predicate, so the signed artifact
     # keeps stating the attributes that produced each measurement.
-    assert written["targets"][0]["platform"] == "azure"
+    assert written["targets"][0]["provider"] == "azure"
 
     policies = written["trustee_policies"]
     assert policies["policy_id"] == trustee.POLICY_ID

@@ -1,12 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Integritee policy manifest v1",
+  "title": "Integritee policy manifest v2",
+  "description": "v2 adds OCI targets, which carry kata_guest_digest instead of podvm_image_tag. Readers upgrade v0 and v1 manifests in manifest_contract.load_manifest_targets().",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "targets"],
   "properties": {
     "schema_version": {
-      "const": 1
+      "const": 2
     },
     "targets": {
       "type": "array",
@@ -24,7 +25,6 @@
         "model",
         "provider",
         "machine_type",
-        "podvm_image_tag",
         "initdata_file",
         "initdata_sha384",
         "sources"
@@ -35,7 +35,7 @@
           "minLength": 1
         },
         "provider": {
-          "enum": ["gcp", "azure"]
+          "enum": ["gcp", "azure", "oci"]
         },
         "machine_type": {
           "type": "string",
@@ -44,6 +44,10 @@
         "podvm_image_tag": {
           "type": "string",
           "minLength": 1
+        },
+        "kata_guest_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
         },
         "initdata_file": {
           "type": "string",
@@ -65,6 +69,26 @@
             "type": "string",
             "pattern": "^[0-9a-f]{40}$"
           }
+        }
+      },
+      "if": {
+        "properties": {
+          "provider": {
+            "const": "oci"
+          }
+        },
+        "required": ["provider"]
+      },
+      "then": {
+        "required": ["kata_guest_digest"],
+        "not": {
+          "required": ["podvm_image_tag"]
+        }
+      },
+      "else": {
+        "required": ["podvm_image_tag"],
+        "not": {
+          "required": ["kata_guest_digest"]
         }
       }
     }

@@ -9,11 +9,15 @@ from pathlib import Path
 import yaml
 
 MANIFEST_SCHEMA_PATH = Path(__file__).with_name(
-    "policy-manifest-v1.schema.json"
+    "policy-manifest-v2.schema.json"
 )
 MACHINE_TYPES_PATH = Path(__file__).with_name("machine-types.yaml")
 MANIFEST_SCHEMA = json.loads(MANIFEST_SCHEMA_PATH.read_text())
 SCHEMA_VERSION: int = MANIFEST_SCHEMA["properties"]["schema_version"]["const"]
+# Older versions a reader still upgrades, besides 0 (a manifest without a
+# schema_version field). Every v1 target is a valid v2 target: v2 only added
+# OCI targets, which carry kata_guest_digest instead of podvm_image_tag.
+LEGACY_SCHEMA_VERSIONS = (1,)
 MANIFEST_TARGET_FIELDS = tuple(
     MANIFEST_SCHEMA["$defs"]["target"]["properties"]
 )
@@ -25,9 +29,13 @@ TARGET_CONTENT_FIELDS = (
     "podvm_image_tag",
     "initdata_sha384",
 )
+# Hashed only when a target has them, so adding one leaves the hash of every
+# target without it unchanged.
+OPTIONAL_TARGET_CONTENT_FIELDS = ("kata_guest_digest",)
 PROVIDER_RUNTIMES = {
     "gcp": "kata-remote",
     "azure": "kata-remote-azure",
+    "oci": "kata-qemu-nvidia-gpu-tdx-runtime-rs",
 }
 
 
@@ -35,8 +43,13 @@ def load_machine_types() -> dict[str, dict]:
     return yaml.safe_load(MACHINE_TYPES_PATH.read_text()) or {}
 
 
+def ram_mib(machine: dict) -> int:
+    """Guest memory in MiB, from ram_gib, which may be fractional on OCI."""
+    return round(machine["ram_gib"] * 1024)
+
+
 def schema_errors(document: object) -> list[str]:
-    """Return readable structural errors for a schema-v1 manifest."""
+    """Return readable structural errors for a current-schema manifest."""
     from jsonschema import Draft202012Validator
 
     errors = sorted(
@@ -52,14 +65,16 @@ def schema_errors(document: object) -> list[str]:
 
 
 def schema_version(document: object) -> int:
-    """Return 0 for a legacy manifest or validate the current version."""
+    """Return a manifest's schema version: 0 if unversioned, else 1 or 2."""
     if not isinstance(document, dict):
         raise ValueError("manifest must be a mapping")
 
     if "schema_version" not in document:
         return 0
     version = document["schema_version"]
-    if type(version) is not int or version != SCHEMA_VERSION:
+    if type(version) is not int or (
+        version != SCHEMA_VERSION and version not in LEGACY_SCHEMA_VERSIONS
+    ):
         raise ValueError(
             f"unsupported manifest schema_version {version!r}; "
             f"expected {SCHEMA_VERSION}"
@@ -86,6 +101,11 @@ def manifest_targets(document: object) -> tuple[int, list[dict]]:
 def target_content_hash(target: dict) -> str:
     """Hash the fields that define a policy target."""
     values = [str(target.get(field, "")) for field in TARGET_CONTENT_FIELDS]
+    values.extend(
+        str(target[field])
+        for field in OPTIONAL_TARGET_CONTENT_FIELDS
+        if field in target
+    )
     payload = json.dumps(values, separators=(",", ":")).encode()
     return hashlib.sha256(payload).hexdigest()
 
@@ -104,20 +124,20 @@ def target_provider(
         raise ValueError(f"unknown machine_type {machine_type!r}")
 
     provider = target.get("provider")
-    if version == SCHEMA_VERSION and not provider:
+    if version >= 1 and not provider:
         raise ValueError(
-            f"provider is required by manifest schema v{SCHEMA_VERSION}"
+            f"provider is required by manifest schema v{version}"
         )
     if provider is None:
-        provider = machine["platform"]
+        provider = machine["provider"]
     if not isinstance(provider, str) or not provider:
         raise ValueError("provider must be a non-empty string")
     if provider not in PROVIDER_RUNTIMES:
         raise ValueError(f"unsupported provider {provider!r}")
-    if provider != machine["platform"]:
+    if provider != machine["provider"]:
         raise ValueError(
             f"provider {provider!r} does not match machine_type "
-            f"{machine_type!r} platform {machine['platform']!r}"
+            f"{machine_type!r} provider {machine['provider']!r}"
         )
     return provider
 
@@ -126,9 +146,9 @@ def load_manifest_targets(
     document: object,
     machine_types: dict[str, dict],
 ) -> list[dict]:
-    """Return a manifest's targets upgraded to, and validated as, schema v1.
+    """Return a manifest's targets upgraded to, and validated as, schema v2.
 
-    Every manifest reader goes through here so a legacy (v0) manifest is held
+    Every manifest reader goes through here so a legacy (v0, v1) manifest is held
     to the same contract as a current one. Legacy-only fields are dropped by
     the upgrade, so fields that must be rejected rather than dropped are
     checked before normalizing.

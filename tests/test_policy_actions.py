@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import importlib.util
 import json
+import re
 import sys
 import types
 from datetime import datetime, timedelta, timezone
@@ -57,6 +58,9 @@ def rendered_cc_model(
     confidential: bool = True,
     workload_count: int = 1,
     workload_name: str | None = None,
+    gpu_label: str = "h100-80g",
+    gpu_limits: tuple = (),
+    guest: str | None = None,
 ) -> str:
     if initdata == "":
         initdata = base64.b64encode(f"policy = '{name}'\n".encode()).decode()
@@ -64,7 +68,7 @@ def rendered_cc_model(
     for index in range(workload_count):
         labels = {
             "cohere.com/confidential-compute": "true" if confidential else "false",
-            "cohere.com/gpu": "h100-80g",
+            "cohere.com/gpu": gpu_label,
         }
         if provider is not None:
             labels["cohere.com/provider"] = provider
@@ -79,7 +83,16 @@ def rendered_cc_model(
             annotations[
                 "io.katacontainers.config.hypervisor.cc_init_data"
             ] = initdata
+        if guest is not None:
+            annotations["io.katacontainers.config.hypervisor.guest"] = guest
         template_spec = {}
+        if gpu_limits:
+            template_spec["containers"] = [
+                {"name": f"c{i}"}
+                if limit is None
+                else {"name": f"c{i}", "resources": {"limits": {"nvidia.com/gpu": limit}}}
+                for i, limit in enumerate(gpu_limits)
+            ]
         if runtime_class is not None:
             template_spec["runtimeClassName"] = runtime_class
         documents.append(
@@ -186,7 +199,7 @@ def test_derive_provider_specific_targets_and_plain_build_commands(
     )
 
     manifest = yaml.safe_load(output.read_text())
-    assert manifest["schema_version"] == 1
+    assert manifest["schema_version"] == 2
     targets = manifest["targets"]
     assert [target["model"] for target in targets] == ["cmp-l", "cmp-l-azure"]
     assert [target["machine_type"] for target in targets] == [
@@ -300,6 +313,202 @@ def test_derive_rejects_invalid_rendered_target(model_id, kwargs, message):
         )
 
 
+GUEST_DIGEST = "sha256:" + "b" * 64
+
+
+def rendered_oci_model(name: str, **kwargs) -> str:
+    """A rendered OCI B200 model, which names its Kata guest by digest."""
+    return rendered_cc_model(
+        name,
+        **{
+            "provider": "oci",
+            "runtime_class": "kata-qemu-nvidia-gpu-tdx-runtime-rs",
+            "machine_type": None,
+            "image": None,
+            "gpu_label": "b200",
+            "gpu_limits": (2,),
+            "guest": GUEST_DIGEST,
+            **kwargs,
+        },
+    )
+
+
+def test_derive_oci_target_from_gpu_shape_and_guest_digest(tmp_path, monkeypatch):
+    derive = load_action(
+        "derive_manifest_oci_target",
+        ".github/actions/derive-manifest/derive.py",
+    )
+    output = tmp_path / "manifest.yaml"
+    builds = {
+        "cmp-l-cc": rendered_cc_model("cmp-l-cc"),
+        "cmp-l-azure-cc": rendered_cc_model(
+            "cmp-l-azure-cc",
+            provider="azure",
+            runtime_class="kata-remote-azure",
+            machine_type="Standard_NCC40ads_H100_v5",
+            image=AZURE_IMAGE,
+        ),
+        # GPU limits add up across containers, and string quantities count.
+        "cmp-l-oci-cc": rendered_oci_model(
+            "cmp-l-oci-cc", gpu_limits=(None, "4", 4)
+        ),
+    }
+
+    run_local_derive(
+        derive, tmp_path, output, monkeypatch, listed=list(builds), builds=builds
+    )
+
+    manifest = yaml.safe_load(output.read_text())
+    assert manifest["schema_version"] == 2
+    gcp, azure, oci = manifest["targets"]
+    assert "kata_guest_digest" not in gcp and "kata_guest_digest" not in azure
+    assert list(oci) == [
+        "model",
+        "provider",
+        "machine_type",
+        "kata_guest_digest",
+        "initdata_file",
+        "initdata_sha384",
+        "added",
+        "sources",
+    ]
+    assert oci["model"] == "cmp-l-oci"
+    assert oci["provider"] == "oci"
+    assert oci["machine_type"] == "8xB200"
+    assert oci["kata_guest_digest"] == GUEST_DIGEST
+
+    validator = load_action(
+        "validate_manifest_oci_target",
+        ".github/actions/validate-manifest/validate_manifest.py",
+    )
+    assert validator.validate_manifest(output) == []
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"guest": None}, "hypervisor.guest"),
+        ({"guest": "b" * 64}, "is not sha256:<64 hex>"),
+        ({"guest": "sha256:" + "B" * 64}, "is not sha256:<64 hex>"),
+        ({"gpu_label": "h100-80g"}, "cohere.com/gpu"),
+        ({"gpu_limits": (3,)}, "unknown machine_type '3xB200'"),
+        ({"gpu_limits": (None,)}, "unknown machine_type '0xB200'"),
+        ({"gpu_limits": ("1.5",)}, "invalid nvidia.com/gpu limit"),
+        ({"gpu_limits": (True,)}, "invalid nvidia.com/gpu limit"),
+        ({"gpu_limits": ()}, "spec.template.spec.containers"),
+        ({"runtime_class": "kata-remote"}, "kata-qemu-nvidia-gpu-tdx-runtime-rs"),
+    ],
+)
+def test_derive_rejects_invalid_oci_target(kwargs, message):
+    derive = load_action(
+        f"derive_manifest_invalid_oci_{message}",
+        ".github/actions/derive-manifest/derive.py",
+    )
+
+    with pytest.raises(ValueError, match=re.escape(message)):
+        derive.extract_target_fields(
+            "cmp-l-oci-cc",
+            rendered_oci_model("cmp-l-oci-cc", **kwargs),
+            derive.load_machine_types(),
+        )
+
+
+def test_manifest_schema_keeps_image_fields_to_their_providers():
+    validator = load_action(
+        "validate_manifest_provider_image_fields",
+        ".github/actions/validate-manifest/validate_manifest.py",
+    )
+    digest = "a" * 96
+    base = {
+        "model": "cmp-l",
+        "initdata_file": f"initdata/{digest}.toml",
+        "initdata_sha384": digest,
+        "sources": [TEST_SHA],
+    }
+    oci = {**base, "provider": "oci", "machine_type": "1xB200"}
+    gcp = {**base, "provider": "gcp", "machine_type": "a3-highgpu-1g"}
+
+    def errors(target: dict) -> list[str]:
+        return validator.validate_schema({"schema_version": 2, "targets": [target]})
+
+    assert errors({**oci, "kata_guest_digest": GUEST_DIGEST}) == []
+    assert errors({**gcp, "podvm_image_tag": "podvm-tag"}) == []
+    assert errors(oci)
+    assert errors({**oci, "kata_guest_digest": GUEST_DIGEST, "podvm_image_tag": "t"})
+    assert errors({**oci, "kata_guest_digest": "sha256:short"})
+    assert errors(gcp)
+    assert errors({**gcp, "podvm_image_tag": "t", "kata_guest_digest": GUEST_DIGEST})
+
+
+def test_target_hash_unchanged_for_targets_without_guest_digest():
+    merge = load_action(
+        "merge_manifest_hash_compat",
+        ".github/actions/merge-manifest/merge-manifest.py",
+    )
+    digest = "a" * 96
+    target = {
+        "model": "cmp-l",
+        "provider": "gcp",
+        "machine_type": "a3-highgpu-1g",
+        "podvm_image_tag": "podvm-tag",
+        "initdata_file": f"initdata/{digest}.toml",
+        "initdata_sha384": digest,
+    }
+    # The hash every existing target had before OCI targets were added.
+    values = ["cmp-l", "gcp", "a3-highgpu-1g", "podvm-tag", digest]
+    expected = hashlib.sha256(
+        json.dumps(values, separators=(",", ":")).encode()
+    ).hexdigest()
+    assert merge.target_hash(target) == expected
+
+    oci = {
+        **{k: v for k, v in target.items() if k != "podvm_image_tag"},
+        "provider": "oci",
+        "machine_type": "1xB200",
+        "kata_guest_digest": GUEST_DIGEST,
+    }
+    other_guest = {**oci, "kata_guest_digest": "sha256:" + "c" * 64}
+    assert merge.target_hash(oci) != merge.target_hash(other_guest)
+    assert merge.target_hash(oci) == merge.target_hash(dict(oci))
+
+
+def test_merge_keeps_oci_targets_apart_by_guest(tmp_path, monkeypatch, capsys):
+    merge = load_action(
+        "merge_manifest_oci_guests",
+        ".github/actions/merge-manifest/merge-manifest.py",
+    )
+    digest = "a" * 96
+    target = {
+        "model": "cmp-l-oci",
+        "provider": "oci",
+        "machine_type": "1xB200",
+        "kata_guest_digest": GUEST_DIGEST,
+        "initdata_file": f"initdata/{digest}.toml",
+        "initdata_sha384": digest,
+        "sources": [TEST_SHA],
+    }
+    base = tmp_path / "base.yaml"
+    new = tmp_path / "new.yaml"
+    output = tmp_path / "merged.yaml"
+    merge.write_manifest(base, [target])
+    merge.write_manifest(new, [
+        {**target, "sources": ["b" * 40]},
+        {**target, "kata_guest_digest": "sha256:" + "c" * 64},
+    ])
+    monkeypatch.setattr(sys, "argv", [
+        "merge-manifest.py", "--base", str(base), "--new", str(new),
+        "--output", str(output),
+    ])
+
+    merge.main()
+
+    targets = yaml.safe_load(output.read_text())["targets"]
+    assert [t["kata_guest_digest"] for t in targets] == [
+        GUEST_DIGEST, "sha256:" + "c" * 64,
+    ]
+    assert targets[0]["sources"] == [TEST_SHA, "b" * 40]
+
+
 @pytest.mark.parametrize(
     ("listed", "existing_models", "message"),
     [
@@ -330,14 +539,14 @@ def test_derive_rejects_invalid_catalog_layout(
     assert not output.exists()
 
 
-def test_manifest_v1_validation_boundary():
+def test_manifest_v2_validation_boundary():
     validator = load_action(
         "validate_manifest_current_schema",
         ".github/actions/validate-manifest/validate_manifest.py",
     )
     manifest_path = REPO_ROOT / "attestation-policy/policy-manifest.yaml"
 
-    assert yaml.safe_load(manifest_path.read_text())["schema_version"] == 1
+    assert yaml.safe_load(manifest_path.read_text())["schema_version"] == 2
     assert validator.validate_manifest(manifest_path) == []
     document = yaml.safe_load(manifest_path.read_text())
     document["targets"][0].pop("provider")
@@ -355,6 +564,10 @@ def test_manifest_v1_validation_boundary():
             {"schema_version": 1.0, "targets": document["targets"]}
         )
     )
+    # Readers upgrade a v1 manifest, but the committed one must be current.
+    assert validator.validate_schema(
+        {"schema_version": 1, "targets": document["targets"]}
+    ) == ["manifest schema_version is 1; expected 2"]
 
 
 def test_merge_upgrades_legacy_manifest_and_hashes_provider(tmp_path):
@@ -385,7 +598,7 @@ def test_merge_upgrades_legacy_manifest_and_hashes_provider(tmp_path):
     output = tmp_path / "merged.yaml"
     merge.write_manifest(output, targets)
     assert yaml.safe_load(output.read_text()) == {
-        "schema_version": 1,
+        "schema_version": 2,
         "targets": targets,
     }
 

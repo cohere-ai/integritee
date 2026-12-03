@@ -3,36 +3,82 @@
 # properties of the machine type, not of a target, so they are looked up at
 # generation time rather than copied onto every target in the manifest.
 #
-# All three fields are required for every entry.
+# Every entry needs provider, tee and ram_gib. OCI entries also need gpus,
+# vcpus and platforms.
 #
-# platform  Where the guest runs. Selects which firmware and attestation
-#           evidence shape to expect.
-#
-#           Manifest schema v1 also records `provider` on every target, and
-#           manifest_contract.target_provider() requires it to equal this
-#           field. Today that makes it derivable, and that is deliberate:
-#           each target states where it runs without a lookup here, and the
-#           manifest format already fits a machine type offered by more than
-#           one provider. Supporting that means making `platform` a list and
-#           relaxing the equality check to membership; the manifest does not
-#           change.
+# provider  Where the guest runs. Selects which firmware and attestation
+#           evidence shape to expect. Every manifest target also records
+#           `provider`, and manifest_contract.target_provider() requires the
+#           two to match. Supporting a machine type offered by more than one
+#           provider means making this a list and relaxing the check to
+#           membership; the manifest does not change.
 # tee       Confidential computing technology. Decides which policy a target
 #           can appear in, since each attestation service appraises one
 #           evidence shape per section.
-# ram_gib   Guest memory as advertised for the SKU. Today only the TDX path
-#           consumes it, via `cvm-measure tdx --ram`, where MRTD covers the
-#           RAM topology through the TD Handover Block.
+# ram_gib   Guest memory. On GCP and Azure, as advertised for the SKU, and
+#           only the TDX path consumes it, via `cvm-measure tdx --ram`, where
+#           MRTD covers the RAM topology through the TD Handover Block. On OCI,
+#           the memory Kata gives QEMU, passed to cvm-measure in MiB.
+#
+# OCI models aren't peer pods, so an OCI entry is a fixed pod shape, named
+# after Blobheart's node profile (<gpus>x<gpu>). derive.py rebuilds the name
+# from a model's cohere.com/gpu label and its containers' nvidia.com/gpu limits.
+#
+# gpus      GPUs passed through to the pod VM.
+# vcpus     vCPUs Kata gives QEMU.
+# platforms Host facts cvm-measure kata-tdx takes as its --platform file, one
+#           entry per CPU model and stepping the host may present, since each
+#           gives its own RTMR0.
 #
 # Adding a machine type here does not create a policy target. Targets come
 # from the manifest; derive.py and validate_manifest.py only check that a
 # target's machine_type is defined below.
 
 a3-highgpu-1g:
-  platform: gcp
+  provider: gcp
   tee: tdx
   ram_gib: 234
 
 Standard_NCC40ads_H100_v5:
-  platform: azure
+  provider: azure
   tee: snp
   ram_gib: 320
+
+1xB200:
+  provider: oci
+  tee: tdx
+  gpus: 1
+  vcpus: 27
+  ram_gib: 386.75
+  platforms: &oci-b200-platforms
+    # OCI BM.GPU.B200.8 with Xeon Platinum 8592+ (Emerald Rapids).
+    - name: oci-bm-gpu-b200-emr-c06f2
+      cpuid_1_eax: "0x000c06f2"
+      cpuid_1_edx: "0x1fa9fbff"
+      phys_bits: 52
+      guest_phys_bits: 0
+      gpu_bars: ["256GiB", "64MiB", "32MiB"]
+
+2xB200:
+  provider: oci
+  tee: tdx
+  gpus: 2
+  vcpus: 51
+  ram_gib: 770.75
+  platforms: *oci-b200-platforms
+
+4xB200:
+  provider: oci
+  tee: tdx
+  gpus: 4
+  vcpus: 99
+  ram_gib: 1538.75
+  platforms: *oci-b200-platforms
+
+8xB200:
+  provider: oci
+  tee: tdx
+  gpus: 8
+  vcpus: 195
+  ram_gib: 3074.75
+  platforms: *oci-b200-platforms

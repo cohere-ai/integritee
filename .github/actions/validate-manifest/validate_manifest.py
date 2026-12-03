@@ -78,9 +78,14 @@ def validate_target(
 def validate_schema(document: object) -> list[str]:
     """Return readable JSON Schema errors for a decoded YAML document."""
     try:
-        schema_version(document)
+        version = schema_version(document)
     except ValueError as error:
         return [str(error)]
+    # Readers upgrade older manifests, but the committed one must be current.
+    if version != SCHEMA_VERSION:
+        return [
+            f"manifest schema_version is {version}; expected {SCHEMA_VERSION}"
+        ]
     return schema_errors(document)
 
 
