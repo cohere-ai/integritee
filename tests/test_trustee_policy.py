@@ -17,6 +17,7 @@ import hashlib
 import json
 import subprocess
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -473,7 +474,7 @@ def test_rendered_lines_stay_well_under_the_regorus_column_cap(tmp_path):
         ({"provider": "azure", "tee": "snp"}, True),
         ({"provider": "gcp", "tee": "tdx"}, False),
         ({"provider": "azure", "tee": "tdx"}, False),
-        ({"provider": "oci", "tee": "tdx"}, False),
+        ({"provider": "oci", "tee": "tdx"}, True),
     ],
 )
 def test_only_platforms_with_a_section_are_appraised(machine, appraisable):
@@ -589,3 +590,248 @@ def test_renderer_measures_azure_targets_and_records_what_it_pinned(
         path.name: hashlib.sha256(path.read_bytes()).hexdigest()
         for path in renderer.policy_files
     }
+
+
+# Kata TDX (OCI B200) and the B200 GPU section.
+
+
+@pytest.fixture
+def tdx_claims() -> dict:
+    return _claims("kata-tdx-claims.json")
+
+
+def _tdx_registers(claims: dict) -> dict:
+    """The cvm-measure output that matches a fixture's TDX claims."""
+    body = claims["tdx"]["quote"]["body"]
+    return {source: body[claim] for source, claim in trustee.TDX_REGISTERS.items()}
+
+
+def _tdx_policy(tmp_path: Path, blocks: list[dict], initdata: list[str]) -> Path:
+    path = tmp_path / trustee.CPU_POLICY_FILE
+    trustee.render_cpu_policy(
+        [], [], POLICY_VERSION, path,
+        [trustee.generate_tdx_executables_block(f"guest {i}", registers)
+         for i, registers in enumerate(blocks)],
+        [trustee.generate_tdx_initdata_block("cmp-l", d) for d in initdata],
+    )
+    return path
+
+
+@pytest.fixture
+def tdx_policy(tmp_path, tdx_claims) -> Path:
+    return _tdx_policy(
+        tmp_path, [_tdx_registers(tdx_claims)], [tdx_claims["init_data"]]
+    )
+
+
+def test_tdx_policy_affirms_the_pod_vm_it_was_generated_from(
+    opa, tmp_path, tdx_policy, tdx_claims,
+):
+    appraised = _appraise(opa, tdx_policy, tdx_claims, tmp_path)
+
+    assert {k: appraised[k] for k in AFFIRMING} == AFFIRMING
+
+
+def _months_ago(months: int) -> str:
+    then = datetime.now(timezone.utc) - timedelta(days=30 * months)
+    return then.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _body(**fields):
+    return lambda claims: claims["tdx"]["quote"]["body"].update(fields)
+
+
+@pytest.mark.parametrize(
+    "mutate, denied",
+    [
+        (_body(rtmr_0="0" * 96), "executables"),
+        (_body(rtmr_2="0" * 96), "executables"),
+        (lambda claims: claims.update(init_data="0" * 96), "configuration"),
+        # The DEBUG bit, bit 0 of the little-endian TD attributes.
+        (_body(td_attributes="0100001000000000"), "configuration"),
+        (_body(mr_owner="1" * 96), "configuration"),
+        (lambda claims: claims["tdx"].update(tcb_status="Revoked"), "hardware"),
+        (lambda claims: claims["tdx"].update(
+            tcb_status="OutOfDate", tcb_date=_months_ago(25)), "hardware"),
+    ],
+)
+def test_tdx_policy_denies_mutated_evidence(
+    opa, tmp_path, tdx_policy, tdx_claims, mutate, denied,
+):
+    """One mutation at a time, so each check is shown to carry its dimension."""
+    mutate(tdx_claims)
+
+    appraised = _appraise(opa, tdx_policy, tdx_claims, tmp_path)
+
+    assert appraised[denied] == DENIED[denied]
+    for dimension, affirming in AFFIRMING.items():
+        if dimension != denied:
+            assert appraised[dimension] == affirming
+
+
+def test_tdx_policy_accepts_a_recently_out_of_date_tcb(
+    opa, tmp_path, tdx_policy, tdx_claims,
+):
+    tdx_claims["tdx"].update(tcb_status="OutOfDate", tcb_date=_months_ago(16))
+
+    assert _appraise(opa, tdx_policy, tdx_claims, tmp_path)["hardware"] == 2
+
+
+def test_tdx_registers_from_two_blocks_cannot_be_combined(
+    opa, tmp_path, tdx_claims,
+):
+    first = _tdx_registers(tdx_claims)
+    second = {name: "b" * 96 for name in first}
+    policy = _tdx_policy(tmp_path, [first, second], [tdx_claims["init_data"]])
+    chimera = copy.deepcopy(tdx_claims)
+    chimera["tdx"]["quote"]["body"]["rtmr_0"] = second["rtmr0"]
+
+    assert _appraise(opa, policy, tdx_claims, tmp_path)["executables"] == 3
+    assert _appraise(opa, policy, chimera, tmp_path)["executables"] == 33
+
+
+@pytest.fixture
+def b200_claims(gpu_claims) -> dict:
+    """The H100 fixture as a B200 reports it under NRAS claims 4.0.
+
+    Derived rather than captured, until a live B200 token replaces it.
+    """
+    gpu = gpu_claims["nvidia"]
+    gpu.update({
+        "hwmodel": "GB100",
+        "x-nvidia-gpu-claims-version": "4.0",
+        "x-nvidia-gpu-driver-version": "620.70.06",
+        "x-nvidia-attester-claims": {},
+        "x-nvidia-mismatch-opaque-data-records": None,
+    })
+    return gpu_claims
+
+
+def test_gpu_policy_affirms_a_b200(opa, tmp_path, b200_claims):
+    policy = tmp_path / trustee.GPU_POLICY_FILE
+    trustee.render_gpu_policy([], POLICY_VERSION, policy, ["620.70.06"])
+
+    appraised = _appraise(opa, policy, b200_claims, tmp_path)
+
+    assert {k: appraised[k] for k in AFFIRMING} == AFFIRMING
+
+
+@pytest.mark.parametrize(
+    "mutate, h100_drivers, denied",
+    [
+        (lambda g: g.update({"x-nvidia-mismatch-opaque-data-records": [
+            {"id": 1, "name": "svn", "goldenType": "MIN_SVN", "goldenValue": 2,
+             "runtimeType": "MIN_SVN", "runtimeValue": 1}]}),
+         [], "executables"),
+        (lambda g: g.update({"x-nvidia-gpu-claims-version": "3.0"}),
+         [], "hardware"),
+        # A B200's driver accepted only for H100 does not count.
+        (lambda g: None, ["620.70.06"], "configuration"),
+    ],
+)
+def test_gpu_policy_denies_a_b200_outside_its_section(
+    opa, tmp_path, b200_claims, mutate, h100_drivers, denied,
+):
+    mutate(b200_claims["nvidia"])
+    policy = tmp_path / trustee.GPU_POLICY_FILE
+    b200_drivers = [] if h100_drivers else ["620.70.06"]
+    trustee.render_gpu_policy(h100_drivers, POLICY_VERSION, policy, b200_drivers)
+
+    assert _appraise(opa, policy, b200_claims, tmp_path)[denied] == DENIED[denied]
+
+
+def _oci_manifest(tmp_path: Path, targets: list[tuple[str, str, bytes]]) -> Path:
+    initdata_dir = tmp_path / "initdata"
+    initdata_dir.mkdir(exist_ok=True)
+    lines = ["schema_version: 2", "targets:"]
+    for model, machine_type, body in targets:
+        digest = hashlib.sha384(body).hexdigest()
+        (initdata_dir / f"{digest}.toml").write_bytes(body)
+        lines += [
+            f"  - model: {model}",
+            "    provider: oci",
+            f"    machine_type: {machine_type}",
+            f"    kata_guest_digest: sha256:{'b' * 64}",
+            f"    initdata_file: initdata/{digest}.toml",
+            f"    initdata_sha384: {digest}",
+            f"    sources: [{'b' * 40}]",
+        ]
+    manifest = tmp_path / "manifest.yaml"
+    manifest.write_text("\n".join(lines) + "\n")
+    return manifest
+
+
+@pytest.fixture
+def kata_renderer(tmp_path, monkeypatch, tdx_claims):
+    """The Trustee renderer with the Kata tree and cvm-measure stubbed."""
+    guest = generate.KataRelease(
+        "kata-guest-v1", "sha256:" + "b" * 64, tmp_path,
+        {"host_release": "kata-host-v1", "nvidia_driver_version": "620.70.06"},
+    )
+    host = generate.KataRelease("kata-host-v1", "sha256:h", tmp_path, {})
+    tree = generate.KataTree(host, guest, tmp_path / "config.toml", tmp_path)
+    monkeypatch.setattr(
+        generate.GenerationContext, "get_kata_tree", lambda self, digest: tree
+    )
+    measured = []
+
+    def fake_measure(**kwargs):
+        measured.append((kwargs["vcpus"], kwargs["memory_mib"], kwargs["gpus"]))
+        return {**_tdx_registers(tdx_claims), "mrconfigid": "0" * 96}
+
+    monkeypatch.setattr(trustee, "compute_kata_tdx_measurements", fake_measure)
+    renderer = trustee.TrusteeRenderer(
+        output_dir=tmp_path / "policies", policy_version=POLICY_VERSION,
+    )
+    return renderer, measured
+
+
+def test_renderer_measures_kata_targets_once_per_guest_and_machine_type(
+    tmp_path, kata_renderer,
+):
+    renderer, measured = kata_renderer
+    initdata = [b'algorithm = "sha384"\nversion = "0.1.0"\n# %d\n' % i for i in range(3)]
+    manifest = _oci_manifest(tmp_path, [
+        ("a", "2xB200", initdata[0]),
+        ("b", "2xB200", initdata[1]),
+        ("c", "8xB200", initdata[2]),
+    ])
+    predicate = tmp_path / "predicate.json"
+
+    generate.generate_policy(
+        manifest_file=manifest,
+        podvm_image="unused",
+        artifacts_dir=tmp_path / "artifacts",
+        renderers=[renderer],
+        predicate_file=predicate,
+    )
+
+    # One run per machine type, with the QEMU sizes it records in MiB.
+    assert measured == [(51, 789248, 2), (195, 3148544, 8)]
+    policy = renderer.cpu_policy_file.read_text()
+    assert policy.count("tdx_executables_ok if {") == 2
+    assert policy.count("tdx_initdata_ok if {") == 3
+    assert '"620.70.06",' in renderer.gpu_policy_file.read_text()
+
+    entry = json.loads(predicate.read_text())["targets"][0]
+    assert entry["kata_guest"] == {"release": "kata-guest-v1", "digest": "sha256:" + "b" * 64}
+    assert entry["kata_host"] == {"release": "kata-host-v1", "digest": "sha256:h"}
+    assert set(entry["kata_tdx"]) == {"oci-bm-gpu-b200-emr-c06f2"}
+    assert entry["initdata_hash"] == hashlib.sha384(initdata[0]).hexdigest()
+
+
+def test_renderer_refuses_initdata_whose_digest_is_not_mrconfigid(
+    tmp_path, kata_renderer, capsys,
+):
+    renderer, _ = kata_renderer
+    manifest = _oci_manifest(tmp_path, [("a", "2xB200", b'algorithm = "sha256"\n')])
+
+    with pytest.raises(SystemExit):
+        generate.generate_policy(
+            manifest_file=manifest,
+            podvm_image="unused",
+            artifacts_dir=tmp_path / "artifacts",
+            renderers=[renderer],
+        )
+
+    assert "MRCONFIGID is not its SHA-384" in capsys.readouterr().err

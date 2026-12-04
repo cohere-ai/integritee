@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -38,6 +39,7 @@ from generate_policy import generate  # noqa: E402
 from generate_policy import ita  # noqa: E402
 from generate_policy import manifest_contract  # noqa: E402
 from generate_policy import measure  # noqa: E402
+from generate_policy.fetch import KataRelease  # noqa: E402
 
 TEMPLATE = ita.TEMPLATE
 
@@ -1299,18 +1301,8 @@ def test_each_renderer_sees_only_what_it_appraises(
     )
 
 
-def test_oci_targets_are_skipped_until_a_renderer_appraises_them(
-    tmp_path,
-    monkeypatch,
-    capsys,
-):
-    """OCI targets reach the manifest before any policy covers them.
-
-    Both real renderers skip one with a notice rather than failing the run or
-    measuring it, so OCI models can land in Blobheart ahead of their policy.
-    """
-    from generate_policy.trustee import TrusteeRenderer
-
+def test_ita_skips_oci_targets(tmp_path, capsys):
+    """ITA appraises only GCP TDX, so an OCI target is skipped, not measured."""
     digest = "a" * 96
     manifest = tmp_path / "manifest.yaml"
     manifest.write_text(
@@ -1324,38 +1316,26 @@ def test_oci_targets_are_skipped_until_a_renderer_appraises_them(
         f"    initdata_sha384: {digest}\n"
         f"    sources: [{'b' * 40}]\n"
     )
-    renderers = [
-        ita.ItaRenderer(
-            baselines_repo="owner/repo",
-            output_dir=tmp_path / "out",
-            last_rims_file=None,
-            rim_namespace="test",
-            version="",
-            nonce=False,
-        ),
-        TrusteeRenderer(output_dir=tmp_path / "out", policy_version=""),
-    ]
-    for renderer in renderers:
-        monkeypatch.setattr(
-            renderer,
-            "render",
-            lambda targets, context, name=renderer.name: generate.RenderResult(
-                outputs={},
-                predicate_targets={r.index: {name: True} for r in targets},
-            ),
-        )
+    renderer = ita.ItaRenderer(
+        baselines_repo="owner/repo",
+        output_dir=tmp_path / "out",
+        last_rims_file=None,
+        rim_namespace="test",
+        version="",
+        nonce=False,
+    )
 
     with pytest.raises(SystemExit):
         generate.generate_policy(
             manifest_file=manifest,
             podvm_image="ghcr.io/owner/podvm",
             artifacts_dir=tmp_path / "artifacts",
-            renderers=renderers,
+            renderers=[renderer],
         )
 
-    out = capsys.readouterr()
-    assert out.out.count("::notice::Skipping cmp-l-oci:") == 2
-    assert "no manifest target matched any requested policy type" in out.err
+    assert "::notice::Skipping cmp-l-oci: ITA appraises GCP TDX" in (
+        capsys.readouterr().out
+    )
 
 
 def test_a_run_covering_nothing_fails(tmp_path, capsys):
@@ -1447,3 +1427,145 @@ def test_policy_output_dir_is_workspace_relative(monkeypatch):
 
     assert not output_dir.is_absolute()
     assert "github/workspace" not in str(output_dir)
+
+
+# Kata host and guest releases.
+
+
+GUEST_SIGNER = (
+    "https://github.com/cohere-ai/kata-containers/.github/workflows/"
+    "cohere-kata-guest-release.yaml@refs/tags/kata-guest-v4.4.0-cohere.1"
+)
+
+
+def test_kata_guest_tag_comes_from_its_signer(tmp_path, monkeypatch):
+    """The pod names only a digest, so the release tag is the signer's."""
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command)
+        if command[0] == "gh":
+            stdout = json.dumps([{"verificationResult": {"signature": {
+                "certificate": {"subjectAlternativeName": GUEST_SIGNER}}}}])
+            return subprocess.CompletedProcess(command, 0, stdout, "")
+        out = Path(command[command.index("-o") + 1])
+        out.mkdir(parents=True)
+        (out / "guest.json").write_text('{"host_release": "kata-host-v1"}')
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(fetch.subprocess, "run", run)
+
+    guest = fetch.fetch_kata_guest("sha256:" + "a" * 64, tmp_path / "guest")
+
+    assert guest.tag == "kata-guest-v4.4.0-cohere.1"
+    assert guest.info == {"host_release": "kata-host-v1"}
+    gh = calls[0]
+    assert gh[gh.index("--cert-identity-regex") + 1] == fetch.KATA_GUEST_SIGNER
+    # The identity gh is told to require refuses anything but a release tag.
+    assert re.fullmatch(fetch.KATA_GUEST_SIGNER, GUEST_SIGNER)
+    assert not re.fullmatch(
+        fetch.KATA_GUEST_SIGNER, GUEST_SIGNER.replace("tags/kata-guest-v", "heads/v")
+    )
+
+
+CONFIG = "/opt/kata/share/defaults/kata-containers/runtimes/rt/configuration-rt.toml"
+GUESTS = "/opt/kata/share/kata-containers/guests"
+
+
+def _kata_host(tmp_path: Path) -> KataRelease:
+    config = tmp_path / "host" / "root" / CONFIG.lstrip("/")
+    (config.parent / "config.d").mkdir(parents=True)
+    config.write_text("[hypervisor.qemu]\n")
+    (config.parent / "config.d" / "50-cohere.toml").write_text("")
+    return KataRelease("kata-host-v1", "sha256:h", tmp_path / "host", {
+        "host_release": "kata-host-v1",
+        "config_path": CONFIG,
+        "guest_install_root": GUESTS,
+    })
+
+
+def _kata_guest(tmp_path: Path, name: str, **info) -> KataRelease:
+    guest_dir = tmp_path / name
+    guest_dir.mkdir()
+    for file in ("vmlinuz", "60-guest.toml", "guest.json"):
+        (guest_dir / file).write_text(name)
+    return KataRelease(f"kata-guest-{name}", f"sha256:{name}", guest_dir, {
+        "host_release": "kata-host-v1",
+        "install_dir": f"{GUESTS}/{name}",
+        "config_d": str(Path(CONFIG).parent / "config.d"),
+        "drop_in": "60-guest.toml",
+        **info,
+    })
+
+
+def _context(tmp_path, monkeypatch, guests: list[KataRelease]):
+    host = _kata_host(tmp_path)
+    by_digest = {guest.digest: guest for guest in guests}
+    hosts_fetched = []
+    monkeypatch.setattr(
+        generate, "fetch_kata_guest", lambda digest, dest: by_digest[digest]
+    )
+    monkeypatch.setattr(
+        generate, "fetch_kata_host",
+        lambda tag, dest: hosts_fetched.append(tag) or host,
+    )
+    context = generate.GenerationContext(
+        manifest_file=tmp_path / "manifest.yaml",
+        podvm_image="unused",
+        artifacts_dir=tmp_path / "artifacts",
+    )
+    return context, hosts_fetched
+
+
+def test_kata_guests_share_their_host_without_mixing(tmp_path, monkeypatch):
+    first, second = _kata_guest(tmp_path, "g1"), _kata_guest(tmp_path, "g2")
+    context, hosts_fetched = _context(tmp_path, monkeypatch, [first, second])
+
+    trees = [context.get_kata_tree(g.digest) for g in (first, second, first)]
+
+    assert hosts_fetched == ["kata-host-v1"]
+    assert trees[0] is trees[2]
+    for tree, name in zip(trees, ("g1", "g2")):
+        installed = tree.kata_dir / "share" / "kata-containers" / "guests" / name
+        assert sorted(p.name for p in installed.iterdir()) == ["vmlinuz"]
+        assert tree.kata_config.name == "configuration-rt.toml"
+        config_d = tree.kata_config.parent / "config.d"
+        assert sorted(p.name for p in config_d.iterdir()) == [
+            "50-cohere.toml", "60-guest.toml",
+        ]
+        assert (config_d / "60-guest.toml").read_text() == name
+
+
+@pytest.mark.parametrize(
+    "info, message",
+    [
+        ({"install_dir": "/opt/kata/elsewhere/g1"}, "outside the host's"),
+        ({"config_d": "/opt/kata/other/config.d"}, "config.d"),
+    ],
+)
+def test_a_kata_guest_must_fit_its_host(tmp_path, monkeypatch, info, message):
+    guest = _kata_guest(tmp_path, "g1", **info)
+    context, _ = _context(tmp_path, monkeypatch, [guest])
+
+    with pytest.raises(ValueError, match=message):
+        context.get_kata_tree(guest.digest)
+
+
+@pytest.mark.parametrize("same_files", [True, False])
+def test_guests_sharing_an_install_dir_must_be_identical(
+    tmp_path, monkeypatch, same_files,
+):
+    """install_dir is named by a hash of the guest's files, so two releases of
+    the same files share it, but different files there are refused."""
+    first = _kata_guest(tmp_path, "g1")
+    second = _kata_guest(tmp_path, "g2", install_dir=first.info["install_dir"])
+    if same_files:
+        (second.dir / "vmlinuz").write_text("g1")
+    context, _ = _context(tmp_path, monkeypatch, [first, second])
+    context.get_kata_tree(first.digest)
+
+    if same_files:
+        context.get_kata_tree(second.digest)
+    else:
+        with pytest.raises(ValueError, match="holds another guest's files"):
+            context.get_kata_tree(second.digest)

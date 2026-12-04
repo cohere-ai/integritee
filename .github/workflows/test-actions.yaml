@@ -49,9 +49,8 @@ jobs:
           manifest-file: .github/workflows/test-actions/generate-policy/policy-manifest.yaml
 
       # The manifest carries one GCP TDX target, one Azure SNP target and one
-      # OCI TDX target, so each renderer has something to skip as well as
-      # something to cover. No renderer appraises OCI yet, so it is skipped by
-      # both rather than failing the run.
+      # OCI TDX target on a real Kata guest release, so each renderer has
+      # something to skip as well as something to cover.
       - name: Generate ITA policy only
         id: generate-ita
         uses: ./.github/actions/generate-policy
@@ -78,6 +77,7 @@ jobs:
           [ -z "$TRUSTEE_CPU_POLICY$TRUSTEE_GPU_POLICY" ] || die "Trustee outputs are set"
           [ "$ITA_TARGET_COUNT" = 1 ] || die "expected 1 ITA target, got '$ITA_TARGET_COUNT'"
           [ -z "$(find artifacts -type d -name azure-snp)" ] || die "measured an Azure target"
+          [ ! -e artifacts/kata ] || die "pulled a Kata release"
           [ -z "$(find generated-policies -name 'trustee_policy_*')" ] || die "wrote a Trustee policy"
           echo "ITA-only run stayed on the TDX path"
 
@@ -110,8 +110,8 @@ jobs:
           # resolves by name, since that pairing is the whole contract.
           [ "$TRUSTEE_CPU_POLICY" = "$TRUSTEE_POLICY_DIR/trustee_policy_cpu.rego" ] ||
             die "'$TRUSTEE_CPU_POLICY' is not in reported dir '$TRUSTEE_POLICY_DIR'"
-          [ "$ITA_TARGET_COUNT" = 1 ] && [ "$TRUSTEE_TARGET_COUNT" = 1 ] ||
-            die "expected one target each, got ita=$ITA_TARGET_COUNT trustee=$TRUSTEE_TARGET_COUNT"
+          [ "$ITA_TARGET_COUNT" = 1 ] && [ "$TRUSTEE_TARGET_COUNT" = 2 ] ||
+            die "expected 1 ITA and 2 Trustee targets, got ita=$ITA_TARGET_COUNT trustee=$TRUSTEE_TARGET_COUNT"
           echo "Action reported $ITA_TARGET_COUNT ITA and $TRUSTEE_TARGET_COUNT Trustee target(s)"
 
       - name: Verify generated rego structure
@@ -134,10 +134,13 @@ jobs:
               "TRUSTEE_CPU_POLICY": [
                   "azsnp_image_ok if {",
                   "azsnp.tpm.pcr04 ==",
+                  "tdx_executables_ok if {",
+                  "tdx_initdata_ok if {",
                   '"value": "v0.0.0-test"',
               ],
               "TRUSTEE_GPU_POLICY": [
-                  "accepted_gpu_driver_versions := {",
+                  "accepted_h100_driver_versions := {",
+                  '\t"620.70.06",',
                   '"value": "v0.0.0-test"',
               ],
           }
@@ -185,15 +188,12 @@ jobs:
 
           assert "cvm_measure_version" in predicate, "predicate missing cvm_measure_version"
           assert predicate["targets"], "predicate missing targets"
-          assert not [t for t in predicate["targets"] if t["provider"] == "oci"], (
-              "an OCI target was measured, but no renderer appraises OCI yet"
-          )
 
           # A target appears once however many services appraise it, so each
           # count is the number of entries carrying that service's data.
-          measured = {"ita": "baseline_variants", "trustee": "azure_snp"}
-          for service, key in measured.items():
-              covered = [t for t in predicate["targets"] if t.get(key)]
+          measured = {"ita": ["baseline_variants"], "trustee": ["azure_snp", "kata_tdx"]}
+          for service, keys in measured.items():
+              covered = [t for t in predicate["targets"] if any(t.get(k) for k in keys)]
               assert predicate["target_counts"][service] == len(covered), (
                   f"{service} count disagrees with targets"
               )
@@ -213,6 +213,11 @@ jobs:
               ]
               snp = target.get("azure_snp", {})
               values += [v for k, v in snp.items() if k.startswith("pcr")]
+              values += [
+                  value
+                  for registers in target.get("kata_tdx", {}).values()
+                  for value in registers.values()
+              ]
               for value in values:
                   assert value in rego, f'{target["model"]}: {value} is in no policy or RIM'
 

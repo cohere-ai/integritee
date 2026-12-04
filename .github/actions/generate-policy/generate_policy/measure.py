@@ -111,6 +111,33 @@ def compute_azure_snp_pcrs(
     ], output_dir)
 
 
+def compute_kata_tdx_measurements(
+    kata_config: Path,
+    kata_dir: Path,
+    platform_file: Path,
+    vcpus: int,
+    memory_mib: int,
+    gpus: int,
+    output_dir: Path,
+) -> dict:
+    """Compute a Kata TDX pod VM's registers and write measurements.json.
+
+    No initdata: MRCONFIGID is the initdata's digest itself, so it needs no
+    measuring.
+    """
+    output_dir.mkdir(parents=True, exist_ok=True)
+    return _run_cvm_measure([
+        "cvm-measure", "kata-tdx",
+        "--kata-config", str(kata_config),
+        "--kata-dir", str(kata_dir),
+        "--platform", str(platform_file),
+        "--vcpus", str(vcpus),
+        "--memory-mib", str(memory_mib),
+        "--gpus", str(gpus),
+        "--output-format", "json",
+    ], output_dir)
+
+
 def _run_cvm_measure(cmd: list[str], output_dir: Path) -> dict:
     print(f"  $ {' '.join(cmd)}")
     try:

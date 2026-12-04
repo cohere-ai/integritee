@@ -1,4 +1,5 @@
-"""The Trustee renderer: Azure SEV-SNP targets measured with cvm-measure.
+"""The Trustee renderer: Azure SEV-SNP and OCI Kata TDX targets measured
+with cvm-measure.
 
 Emits the pair of Rego files that Trustee's attestation service loads, one
 per TEE class. Nothing is uploaded anywhere: these ship as release assets
@@ -6,10 +7,10 @@ covered by the same Sigstore attestation as the ITA policy.
 
 Unlike ITA, which appraises one evidence shape, Trustee routes evidence to a
 verifier per attester and each verifier's claims land under its own input
-key. So the CPU policy is sectioned by attester and a target's (platform,
-tee) pair decides which section its reference values go in. Only az-snp-vtpm
-has a section today; adding one means a row in ATTESTERS, a placeholder pair
-in the template, and a block builder here.
+key. So the CPU policy is sectioned by attester and a target's (provider,
+tee) pair decides which section its reference values go in: az-snp-vtpm and
+tdx today. Adding one means a row in ATTESTERS, a placeholder pair in the
+template, and a block builder here.
 """
 
 from __future__ import annotations
@@ -17,17 +18,25 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .fetch import KataRelease
 from .generate import (
     GenerationContext,
     PodVMArtifact,
     RenderResult,
     ResolvedTarget,
     resolve_nvidia_driver_versions,
+    to_nvat_driver_version,
 )
-from .measure import compute_azure_snp_pcrs, compute_initdata_pcr8
+from .manifest_contract import ram_mib
+from .measure import (
+    compute_azure_snp_pcrs,
+    compute_initdata_pcr8,
+    compute_kata_tdx_measurements,
+)
 
 CPU_TEMPLATE = Path(__file__).parent / "trustee-cpu-template.rego"
 GPU_TEMPLATE = Path(__file__).parent / "trustee-gpu-template.rego"
@@ -48,9 +57,11 @@ GPU_POLICY_FILE = f"{POLICY_ID}_gpu.rego"
 # confirming which verifier upstream routes its evidence to.
 ATTESTERS = {
     ("azure", "snp"): "az-snp-vtpm",
+    ("oci", "tdx"): "tdx",
 }
 
 AZSNP = "az-snp-vtpm"
+TDX = "tdx"
 
 # Which registers make up an image's identity, and what az-snp-vtpm calls each
 # one. Mapped explicitly because getting it wrong yields a policy that compiles
@@ -71,19 +82,40 @@ POLICY_VERSION_PLACEHOLDER = "${POLICY_VERSION_EXTENSION}"
 
 IMAGE_PLACEHOLDER = "${AZSNP_IMAGE_BLOCKS}"
 INITDATA_PLACEHOLDER = "${AZSNP_INITDATA_BLOCKS}"
+TDX_EXECUTABLES_PLACEHOLDER = "${TDX_EXECUTABLES_BLOCKS}"
+TDX_INITDATA_PLACEHOLDER = "${TDX_INITDATA_BLOCKS}"
 CPU_PLACEHOLDERS = (
     POLICY_VERSION_PLACEHOLDER,
     IMAGE_PLACEHOLDER,
     INITDATA_PLACEHOLDER,
+    TDX_EXECUTABLES_PLACEHOLDER,
+    TDX_INITDATA_PLACEHOLDER,
 )
 
-DRIVER_VERSIONS_PLACEHOLDER = "${NVIDIA_DRIVER_VERSIONS}"
-GPU_PLACEHOLDERS = (POLICY_VERSION_PLACEHOLDER, DRIVER_VERSIONS_PLACEHOLDER)
+H100_DRIVER_VERSIONS_PLACEHOLDER = "${H100_DRIVER_VERSIONS}"
+B200_DRIVER_VERSIONS_PLACEHOLDER = "${B200_DRIVER_VERSIONS}"
+GPU_PLACEHOLDERS = (
+    POLICY_VERSION_PLACEHOLDER,
+    H100_DRIVER_VERSIONS_PLACEHOLDER,
+    B200_DRIVER_VERSIONS_PLACEHOLDER,
+)
+
+# The cvm-measure registers a Kata TD's executables block asserts, and what
+# the tdx verifier names each under quote.body. MRCONFIGID is left out: it is
+# the initdata digest, asserted through init_data claim promoted by Trustee.
+TDX_REGISTERS = {
+    "mrtd": "mr_td",
+    "rtmr0": "rtmr_0",
+    "rtmr1": "rtmr_1",
+    "rtmr2": "rtmr_2",
+}
 
 # Azure vTPM PCRs are SHA-256, so 64 hex characters. Never confuse these with
 # the SNP report's launch measurement, which is base64 of 48 bytes: SEV-SNP
 # has no PCRs.
 PCR_RE = re.compile(r"^[0-9a-f]{64}$")
+# TDX registers are SHA-384, so 96 hex characters.
+TDX_REGISTER_RE = re.compile(r"^[0-9a-f]{96}$")
 
 def empty_policy_header(covered: str) -> str:
     """Say so in the file itself, since an inert policy is easy to miss."""
@@ -97,6 +129,12 @@ def empty_policy_header(covered: str) -> str:
 def validate_pcr_hex(field_name: str, value: object) -> str:
     if not isinstance(value, str) or not PCR_RE.fullmatch(value):
         raise ValueError(f"invalid or missing Azure vTPM PCR: {field_name}")
+    return value
+
+
+def validate_tdx_register(field_name: str, value: object) -> str:
+    if not isinstance(value, str) or not TDX_REGISTER_RE.fullmatch(value):
+        raise ValueError(f"invalid or missing TDX register: {field_name}")
     return value
 
 
@@ -148,11 +186,38 @@ def generate_initdata_block(model: str, initdata_label: str, pcr8: str) -> str:
     ])
 
 
+def generate_tdx_executables_block(label: str, registers: dict) -> str:
+    """Emit one Kata TD's boot registers as a single conjunctive rule.
+
+    Fused because no register belongs to the host or the guest alone: RTMR0
+    covers the host's OVMF and QEMU but also the guest's disks, through the
+    device layout, so split rules would admit combinations never booted.
+    """
+    lines = [f"# {label}", "tdx_executables_ok if {"]
+    for source, claim in TDX_REGISTERS.items():
+        value = validate_tdx_register(source, registers.get(source))
+        lines.append(f"\ttdx.quote.body.{claim} == {json.dumps(value)}")
+    lines.append("}")
+    return "\n".join(lines)
+
+
+def generate_tdx_initdata_block(model: str, digest: str) -> str:
+    digest = validate_tdx_register("mrconfigid", digest)
+    return "\n".join([
+        f"# Model: {model}",
+        "tdx_initdata_ok if {",
+        f"\tinput.init_data == {json.dumps(digest)}",
+        "}",
+    ])
+
+
 def render_cpu_policy(
     image_blocks: list[str],
     initdata_blocks: list[str],
     policy_version: str | None,
     output_path: Path,
+    tdx_executables_blocks: list[str] = (),
+    tdx_initdata_blocks: list[str] = (),
 ) -> None:
     """Render the CPU policy, which is mandatory for every appraised peer."""
     policy = _substitute(CPU_TEMPLATE, CPU_PLACEHOLDERS, {
@@ -160,26 +225,31 @@ def render_cpu_policy(
             generate_policy_version_extension(policy_version),
         IMAGE_PLACEHOLDER: "\n\n".join(image_blocks),
         INITDATA_PLACEHOLDER: "\n\n".join(initdata_blocks),
+        TDX_EXECUTABLES_PLACEHOLDER: "\n\n".join(tdx_executables_blocks),
+        TDX_INITDATA_PLACEHOLDER: "\n\n".join(tdx_initdata_blocks),
     })
 
-    if not image_blocks:
+    if not image_blocks and not tdx_executables_blocks:
         print(
-            "::warning::Trustee CPU policy matched no Azure SEV-SNP targets; "
+            "::warning::Trustee CPU policy matched no targets; "
             "it admits nothing"
         )
         policy = empty_policy_header("pod VM image") + policy
 
     _write(output_path, policy)
     print(
-        f"Generated Trustee CPU policy with {len(image_blocks)} image block(s) "
-        f"and {len(initdata_blocks)} initdata block(s) -> {output_path}"
+        f"Generated Trustee CPU policy with {len(image_blocks)} Azure image "
+        f"block(s), {len(tdx_executables_blocks)} TDX executables block(s) "
+        f"and {len(initdata_blocks) + len(tdx_initdata_blocks)} initdata "
+        f"block(s) -> {output_path}"
     )
 
 
 def render_gpu_policy(
-    driver_versions: list[str],
+    h100_driver_versions: list[str],
     policy_version: str | None,
     output_path: Path,
+    b200_driver_versions: list[str] = (),
 ) -> None:
     """Render the GPU policy, which is consulted per TEE class.
 
@@ -190,11 +260,13 @@ def render_gpu_policy(
     policy = _substitute(GPU_TEMPLATE, GPU_PLACEHOLDERS, {
         POLICY_VERSION_PLACEHOLDER:
             generate_policy_version_extension(policy_version),
-        DRIVER_VERSIONS_PLACEHOLDER:
-            generate_driver_versions_block(driver_versions),
+        H100_DRIVER_VERSIONS_PLACEHOLDER:
+            generate_driver_versions_block(h100_driver_versions),
+        B200_DRIVER_VERSIONS_PLACEHOLDER:
+            generate_driver_versions_block(b200_driver_versions),
     })
 
-    if not driver_versions:
+    if not h100_driver_versions and not b200_driver_versions:
         print(
             "::warning::Trustee GPU policy accepts no driver version; "
             "it admits nothing"
@@ -204,7 +276,9 @@ def render_gpu_policy(
     _write(output_path, policy)
     print(
         f"Generated Trustee GPU policy "
-        f"(drivers={', '.join(driver_versions) or 'none'}) -> {output_path}"
+        f"(H100 drivers={', '.join(h100_driver_versions) or 'none'}, "
+        f"B200 drivers={', '.join(b200_driver_versions) or 'none'}) "
+        f"-> {output_path}"
     )
 
 
@@ -243,6 +317,11 @@ class TrusteeRenderer:
     _image_pcrs: dict[str, dict] = field(
         default_factory=dict, init=False, repr=False
     )
+    # Per-run cache of Kata TDX registers by (guest digest, machine type,
+    # platform variant), which are all that determine them.
+    _kata_registers: dict[tuple, dict] = field(
+        default_factory=dict, init=False, repr=False
+    )
 
     @property
     def cpu_policy_file(self) -> Path:
@@ -274,13 +353,44 @@ class TrusteeRenderer:
         seen_initdata: set[str] = set()
         predicate_targets: dict[int, dict] = {}
 
+        tdx_executables_blocks: list[str] = []
+        tdx_initdata_blocks: list[str] = []
+        seen_tdx: set[tuple] = set()
+        b200_driver_versions: set[str] = set()
+
         for resolved in targets:
             attester = ATTESTERS[
                 (resolved.target["provider"], resolved.machine["tee"])
             ]
-            # One attester has a section today, and a target reaching here
-            # already resolved to one, so anything else is a section that was
-            # mapped without being written.
+            if attester == TDX:
+                variants, entry, guest = self._measure_kata_target(
+                    resolved, context
+                )
+                predicate_targets[resolved.index] = entry
+                b200_driver_versions.add(
+                    to_nvat_driver_version(guest.info["nvidia_driver_version"])
+                )
+                for variant, registers in variants.items():
+                    key = (guest.digest, resolved.target["machine_type"], variant)
+                    if key not in seen_tdx:
+                        seen_tdx.add(key)
+                        tdx_executables_blocks.append(
+                            generate_tdx_executables_block(
+                                f"Kata guest {guest.tag} on "
+                                f"{guest.info['host_release']}, "
+                                f"{resolved.target['machine_type']} on {variant}",
+                                registers,
+                            )
+                        )
+                digest = resolved.target["initdata_sha384"]
+                if digest not in seen_initdata:
+                    seen_initdata.add(digest)
+                    tdx_initdata_blocks.append(generate_tdx_initdata_block(
+                        resolved.target["model"], digest,
+                    ))
+                continue
+            # A target reaching here already resolved to an attester, so
+            # anything else is a section that was mapped without being written.
             if attester != AZSNP:
                 raise ValueError(f"no block builder for attester {attester}")
 
@@ -306,6 +416,8 @@ class TrusteeRenderer:
             initdata_blocks,
             self.policy_version,
             self.cpu_policy_file,
+            tdx_executables_blocks,
+            tdx_initdata_blocks,
         )
         render_gpu_policy(
             resolve_nvidia_driver_versions(
@@ -314,6 +426,7 @@ class TrusteeRenderer:
             ),
             self.policy_version,
             self.gpu_policy_file,
+            sorted(b200_driver_versions),
         )
 
         return RenderResult(
@@ -329,6 +442,73 @@ class TrusteeRenderer:
             predicate_targets=predicate_targets,
             predicate_metadata={"trustee_policies": self._describe_policies()},
         )
+
+    def _measure_kata_target(
+        self,
+        resolved: ResolvedTarget,
+        context: GenerationContext,
+    ) -> tuple[dict[str, dict], dict, KataRelease]:
+        """Measure a Kata TDX target on each of its machine type's platforms.
+
+        Results are shared by every target on the same guest and machine
+        type. MRCONFIGID is not measured: Kata sets it to the initdata
+        digest, which for a sha384 initdata is the target's initdata_sha384.
+        """
+        target, machine = resolved.target, resolved.machine
+        print(f"\n{'=' * 60}")
+        print(f"Target {resolved.index}: {target['model']}")
+        print(f"{'=' * 60}")
+
+        initdata = context.get_initdata(target)
+        algorithm = tomllib.loads(initdata.decode()).get("algorithm")
+        if algorithm != "sha384":
+            raise ValueError(
+                f"{target['model']}: initdata declares algorithm "
+                f"{algorithm!r}, so MRCONFIGID is not its SHA-384"
+            )
+        tree = context.get_kata_tree(target["kata_guest_digest"])
+
+        variants: dict[str, dict] = {}
+        for platform in machine["platforms"]:
+            key = (tree.guest.digest, target["machine_type"], platform["name"])
+            registers = self._kata_registers.get(key)
+            if registers is None:
+                kata = context.artifacts_dir / "kata"
+                platform_file = kata / "platforms" / f"{platform['name']}.json"
+                platform_file.parent.mkdir(parents=True, exist_ok=True)
+                platform_file.write_text(json.dumps(platform, indent=2) + "\n")
+                measured = compute_kata_tdx_measurements(
+                    kata_config=tree.kata_config,
+                    kata_dir=tree.kata_dir,
+                    platform_file=platform_file,
+                    vcpus=machine["vcpus"],
+                    memory_mib=ram_mib(machine),
+                    gpus=machine["gpus"],
+                    output_dir=kata / "measurements" / "-".join(
+                        [tree.guest.digest.removeprefix("sha256:")[:12], *key[1:]]
+                    ),
+                )
+                registers = {
+                    name: validate_tdx_register(name, measured.get(name))
+                    for name in TDX_REGISTERS
+                }
+                self._kata_registers[key] = registers
+            else:
+                print(f"  Reusing Kata TDX registers for {key[1]} on {key[2]}")
+            variants[platform["name"]] = registers
+
+        return variants, {
+            **target,
+            **machine,
+            "kata_host": {
+                "release": tree.host.tag, "digest": tree.host.digest,
+            },
+            "kata_guest": {
+                "release": tree.guest.tag, "digest": tree.guest.digest,
+            },
+            "initdata_hash": target["initdata_sha384"],
+            "kata_tdx": variants,
+        }, tree.guest
 
     def _describe_policies(self) -> dict:
         """What the signed predicate records about this pair of policies.

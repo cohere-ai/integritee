@@ -44,6 +44,11 @@ The ITA policy is uploaded and referenced by id; the Trustee pair is only ever
 released for Trustee AS consumption. Both are covered by the same signed 
 attestation.
 
+OCI Kata TDX targets take the Trustee branch too: integritee pulls the target's
+Kata guest release and the host release it was built for, checks both were
+signed by cohere-ai/kata-containers' release workflows on protected tags, and
+runs `cvm-measure kata-tdx` for MRTD + RTMR[0-2].
+
 ### Using the Trustee policies
 
 Download `trustee_policy_cpu.rego` and `trustee_policy_gpu.rego` into one
@@ -74,10 +79,13 @@ Every release contains:
   `opa eval -d ita_rp_policy.rego -d ita_rims.json -i claims.json 'data.ita_rp.allow'`;
   anything but `true` is a denial
 - `trustee_policy_cpu.rego` -- the Trustee CPU appraisal policy, for Azure SEV-SNP
-- `trustee_policy_gpu.rego` -- the Trustee GPU appraisal policy (uses NRAS)
+  and OCI Kata TDX
+- `trustee_policy_gpu.rego` -- the Trustee GPU appraisal policy (uses NRAS), with
+  H100 and B200 sections
 - `policy-manifest.yaml` -- every workload the policies cover
 - `policy-manifest-bundle.tar.gz` -- the manifest plus its content-addressed initdata
-- `predicate.json` -- in-toto predicate: per-target measurements and baseline refs,
+- `predicate.json` -- in-toto predicate: per-target measurements and baseline refs
+  (for OCI targets, the Kata host and guest releases and their digests),
   `cvm_measure_version`, the `policy_id`, the `ita_rims` names, how many targets each policy covers,
   a `trustee_policies` block with each file's digest and the Azure platform
   reference values it accepts, the manifest commit, and the chain link
@@ -142,8 +150,7 @@ commits it came from. What it boots depends on the provider:
   `podvm_image_tag`.
 - OCI models aren't peer pods, so a target names its Kata guest release in
   `kata_guest_digest`, the `kata-guest` OCI manifest digest from the pod's
-  `io.katacontainers.config.hypervisor.guest` annotation. OCI targets are
-  derived but not yet appraised by any policy.
+  `io.katacontainers.config.hypervisor.guest` annotation.
 
 Readers upgrade a v0 or v1 manifest on load; `validate-manifest` accepts only
 the current version.
@@ -158,8 +165,8 @@ the manifest's `machine_type` rather than repeated on every target:
   policies can appraise a target. ITA appraises GCP TDX evidence, so a target
   on anything else is skipped with a notice instead of measured, before any
   baseline lookup that would fail for it. The Trustee renderer maps the pair to
-  a verifier -- today `(azure, snp)` to `az-snp-vtpm` -- and skips a pair it
-  has no section for.
+  a verifier -- today `(azure, snp)` to `az-snp-vtpm` and `(oci, tdx)` to
+  `tdx` -- and skips a pair it has no section for.
 - `ram_gib` feeds `cvm-measure tdx --ram`, since MRTD covers the RAM topology
   through the TD Handover Block. On OCI it is the memory Kata gives QEMU,
   passed to cvm-measure in MiB.

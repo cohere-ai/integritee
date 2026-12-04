@@ -21,7 +21,7 @@ targets:
 - model: cmp-l
   provider: oci
   machine_type: 2xB200
-  kata_guest_digest: sha256:78fb577ca23ddd540ea8e09afbe30e5ebc62c34408807009f509ab0a062a09ac
+  kata_guest_digest: sha256:faabca9c34ba660d494393561be7e8f04dd877b3a50fc67c2ae6d63cb5006c19
   added: '2026-12-03'
   sources:
   - 8abd02c84e4764cb0e721a810588054f37bb6ca4
