@@ -31,11 +31,11 @@ from .generate import (
     resolve_nvidia_driver_versions,
     to_nvat_driver_version,
 )
-from .manifest_contract import ram_mib
 from .measure import (
     compute_azure_snp_pcrs,
     compute_initdata_pcr8,
     compute_kata_tdx_measurements,
+    kata_vm_size,
 )
 
 CPU_TEMPLATE = Path(__file__).parent / "trustee-cpu-template.rego"
@@ -370,15 +370,22 @@ class TrusteeRenderer:
                 b200_driver_versions.add(
                     to_nvat_driver_version(guest.info["nvidia_driver_version"])
                 )
+                vm = entry["kata_vm"]
+                shape = (vm["gpus"], vm["vcpus"], vm["memory_mib"])
                 for variant, registers in variants.items():
-                    key = (guest.digest, resolved.target["machine_type"], variant)
+                    key = (
+                        guest.digest, resolved.target["machine_type"], shape,
+                        variant,
+                    )
                     if key not in seen_tdx:
                         seen_tdx.add(key)
                         tdx_executables_blocks.append(
                             generate_tdx_executables_block(
                                 f"Kata guest {guest.tag} on "
                                 f"{guest.info['host_release']}, "
-                                f"{resolved.target['machine_type']} on {variant}",
+                                f"{resolved.target['machine_type']} with "
+                                f"{shape[0]} GPUs, {shape[1]} vCPUs and "
+                                f"{shape[2]} MiB on {variant}",
                                 registers,
                             )
                         )
@@ -450,9 +457,11 @@ class TrusteeRenderer:
     ) -> tuple[dict[str, dict], dict, KataRelease]:
         """Measure a Kata TDX target on each of its machine type's platforms.
 
-        Results are shared by every target on the same guest and machine
-        type. MRCONFIGID is not measured: Kata sets it to the initdata
-        digest, which for a sha384 initdata is the target's initdata_sha384.
+        Kata sizes the VM from the target's GPUs, vCPUs and memory, plus the
+        overheads in the host release's config, so results are shared by every
+        target on the same guest, machine type and VM size. MRCONFIGID is not
+        measured: Kata sets it to the initdata digest, which for a sha384
+        initdata is the target's initdata_sha384.
         """
         target, machine = resolved.target, resolved.machine
         print(f"\n{'=' * 60}")
@@ -466,11 +475,23 @@ class TrusteeRenderer:
                 f"{target['model']}: initdata declares algorithm "
                 f"{algorithm!r}, so MRCONFIGID is not its SHA-384"
             )
+        gpus = target["gpus"]
+        if gpus > machine["gpus"]:
+            raise ValueError(
+                f"{target['model']}: {gpus} GPUs, but {target['machine_type']} "
+                f"has {machine['gpus']}"
+            )
         tree = context.get_kata_tree(target["kata_guest_digest"])
+        vcpus, memory_mib = kata_vm_size(
+            tree.kata_config, target["vcpus"], target["ram_gib"],
+        )
 
         variants: dict[str, dict] = {}
         for platform in machine["platforms"]:
-            key = (tree.guest.digest, target["machine_type"], platform["name"])
+            key = (
+                tree.guest.digest, target["machine_type"], gpus, vcpus,
+                memory_mib, platform["name"],
+            )
             registers = self._kata_registers.get(key)
             if registers is None:
                 kata = context.artifacts_dir / "kata"
@@ -481,11 +502,14 @@ class TrusteeRenderer:
                     kata_config=tree.kata_config,
                     kata_dir=tree.kata_dir,
                     platform_file=platform_file,
-                    vcpus=machine["vcpus"],
-                    memory_mib=ram_mib(machine),
-                    gpus=machine["gpus"],
+                    vcpus=vcpus,
+                    memory_mib=memory_mib,
+                    gpus=gpus,
                     output_dir=kata / "measurements" / "-".join(
-                        [tree.guest.digest.removeprefix("sha256:")[:12], *key[1:]]
+                        [
+                            tree.guest.digest.removeprefix("sha256:")[:12],
+                            *map(str, key[1:]),
+                        ]
                     ),
                 )
                 registers = {
@@ -494,12 +518,16 @@ class TrusteeRenderer:
                 }
                 self._kata_registers[key] = registers
             else:
-                print(f"  Reusing Kata TDX registers for {key[1]} on {key[2]}")
+                print(
+                    f"  Reusing Kata TDX registers for {key[1]} with {gpus} "
+                    f"GPUs, {vcpus} vCPUs and {memory_mib} MiB on {key[5]}"
+                )
             variants[platform["name"]] = registers
 
         return variants, {
             **target,
             **machine,
+            "kata_vm": {"gpus": gpus, "vcpus": vcpus, "memory_mib": memory_mib},
             "kata_host": {
                 "release": tree.host.tag, "digest": tree.host.digest,
             },

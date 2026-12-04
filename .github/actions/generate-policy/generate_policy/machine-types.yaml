@@ -3,8 +3,8 @@
 # properties of the machine type, not of a target, so they are looked up at
 # generation time rather than copied onto every target in the manifest.
 #
-# Every entry needs provider, tee and ram_gib. OCI entries also need gpus,
-# vcpus and platforms.
+# GCP and Azure entries need provider, tee and ram_gib. OCI entries need
+# provider, tee, gpus and platforms.
 #
 # provider  Where the guest runs. Selects which firmware and attestation
 #           evidence shape to expect. Every manifest target also records
@@ -15,17 +15,15 @@
 # tee       Confidential computing technology. Decides which policy a target
 #           can appear in, since each attestation service appraises one
 #           evidence shape per section.
-# ram_gib   Guest memory. On GCP and Azure, as advertised for the SKU, and
-#           only the TDX path consumes it, via `cvm-measure tdx --ram`, where
-#           MRTD covers the RAM topology through the TD Handover Block. On OCI,
-#           the memory Kata gives QEMU, passed to cvm-measure in MiB.
+# ram_gib   Guest memory, as advertised for the SKU. Only the TDX path
+#           consumes it, via `cvm-measure tdx --ram`, where MRTD covers the
+#           RAM topology through the TD Handover Block.
 #
-# OCI models aren't peer pods, so an OCI entry is a fixed pod shape, named
-# after Blobheart's node profile (<gpus>x<gpu>). derive.py rebuilds the name
-# from a model's cohere.com/gpu label and its containers' nvidia.com/gpu limits.
+# OCI models aren't peer pods, so an OCI entry is the bare-metal host shape.
+# Kata sizes each pod VM from its pod, so every target carries its own gpus,
+# vcpus and ram_gib, and an entry records none of them.
 #
-# gpus      GPUs passed through to the pod VM.
-# vcpus     vCPUs Kata gives QEMU.
+# gpus      GPUs on the host: the most a target may pass through.
 # platforms Host facts cvm-measure kata-tdx takes as its --platform file, one
 #           entry per CPU model and stepping the host may present, since each
 #           gives its own RTMR0.
@@ -44,13 +42,11 @@ Standard_NCC40ads_H100_v5:
   tee: snp
   ram_gib: 320
 
-1xB200:
+BM.GPU.B200.8:
   provider: oci
   tee: tdx
-  gpus: 1
-  vcpus: 27
-  ram_gib: 386.75
-  platforms: &oci-b200-platforms
+  gpus: 8
+  platforms:
     # OCI BM.GPU.B200.8 with Xeon Platinum 8592+ (Emerald Rapids).
     - name: oci-bm-gpu-b200-emr-c06f2
       cpuid_1_eax: "0x000c06f2"
@@ -58,27 +54,3 @@ Standard_NCC40ads_H100_v5:
       phys_bits: 52
       guest_phys_bits: 0
       gpu_bars: ["256GiB", "64MiB", "32MiB"]
-
-2xB200:
-  provider: oci
-  tee: tdx
-  gpus: 2
-  vcpus: 51
-  ram_gib: 770.75
-  platforms: *oci-b200-platforms
-
-4xB200:
-  provider: oci
-  tee: tdx
-  gpus: 4
-  vcpus: 99
-  ram_gib: 1538.75
-  platforms: *oci-b200-platforms
-
-8xB200:
-  provider: oci
-  tee: tdx
-  gpus: 8
-  vcpus: 195
-  ram_gib: 3074.75
-  platforms: *oci-b200-platforms

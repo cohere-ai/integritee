@@ -16,7 +16,8 @@ MANIFEST_SCHEMA = json.loads(MANIFEST_SCHEMA_PATH.read_text())
 SCHEMA_VERSION: int = MANIFEST_SCHEMA["properties"]["schema_version"]["const"]
 # Older versions a reader still upgrades, besides 0 (a manifest without a
 # schema_version field). Every v1 target is a valid v2 target: v2 only added
-# OCI targets, which carry kata_guest_digest instead of podvm_image_tag.
+# OCI targets, which carry kata_guest_digest instead of podvm_image_tag, and
+# the GPUs, vCPUs and memory Kata sizes their VM from.
 LEGACY_SCHEMA_VERSIONS = (1,)
 MANIFEST_TARGET_FIELDS = tuple(
     MANIFEST_SCHEMA["$defs"]["target"]["properties"]
@@ -31,7 +32,12 @@ TARGET_CONTENT_FIELDS = (
 )
 # Hashed only when a target has them, so adding one leaves the hash of every
 # target without it unchanged.
-OPTIONAL_TARGET_CONTENT_FIELDS = ("kata_guest_digest",)
+OPTIONAL_TARGET_CONTENT_FIELDS = (
+    "kata_guest_digest",
+    "gpus",
+    "vcpus",
+    "ram_gib",
+)
 PROVIDER_RUNTIMES = {
     "gcp": "kata-remote",
     "azure": "kata-remote-azure",
@@ -41,11 +47,6 @@ PROVIDER_RUNTIMES = {
 
 def load_machine_types() -> dict[str, dict]:
     return yaml.safe_load(MACHINE_TYPES_PATH.read_text()) or {}
-
-
-def ram_mib(machine: dict) -> int:
-    """Guest memory in MiB, from ram_gib, which may be fractional on OCI."""
-    return round(machine["ram_gib"] * 1024)
 
 
 def schema_errors(document: object) -> list[str]:
@@ -165,6 +166,10 @@ def load_manifest_targets(
         except ValueError as error:
             raise ValueError(f"targets[{index}]: {error}") from error
         with_provider = {**target, "provider": provider}
+        if version != SCHEMA_VERSION:
+            # v0 GCP targets carried their machine type's ram_gib, which v2
+            # keeps for OCI targets only.
+            with_provider.pop("ram_gib", None)
         upgraded.append({
             field: with_provider[field]
             for field in MANIFEST_TARGET_FIELDS

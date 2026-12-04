@@ -150,7 +150,10 @@ commits it came from. What it boots depends on the provider:
   `podvm_image_tag`.
 - OCI models aren't peer pods, so a target names its Kata guest release in
   `kata_guest_digest`, the `kata-guest` OCI manifest digest from the pod's
-  `io.katacontainers.config.hypervisor.guest` annotation.
+  `io.katacontainers.config.hypervisor.guest` annotation. Kata sizes the pod VM
+  from the pod's limits, so the target also records the app containers'
+  summed limits: `gpus`, from its `cohere.com/cc-gpu-<N>` partitions of N
+  GPUs, and its CPU and memory as `vcpus` and `ram_gib`. All three are required.
 
 Readers upgrade a v0 or v1 manifest on load; `validate-manifest` accepts only
 the current version.
@@ -168,13 +171,15 @@ the manifest's `machine_type` rather than repeated on every target:
   a verifier -- today `(azure, snp)` to `az-snp-vtpm` and `(oci, tdx)` to
   `tdx` -- and skips a pair it has no section for.
 - `ram_gib` feeds `cvm-measure tdx --ram`, since MRTD covers the RAM topology
-  through the TD Handover Block. On OCI it is the memory Kata gives QEMU,
-  passed to cvm-measure in MiB.
+  through the TD Handover Block.
 
-OCI models aren't peer pods, so an OCI entry is a fixed pod shape, named after
-Blobheart's node profile (`1xB200` to `8xB200`). It also records `gpus`, the
-`vcpus` Kata gives QEMU, and `platforms`: the host facts `cvm-measure
-kata-tdx` takes as its `--platform` file.
+OCI models aren't peer pods, so an OCI entry is the bare-metal host shape,
+`BM.GPU.B200.8`. It records the host's `gpus`, the most a target may ask for,
+and `platforms`: the host facts `cvm-measure kata-tdx` takes as its
+`--platform` file. The pod VM's size comes from the target: generate adds the
+overheads in the Kata host release's config to the target's, as Kata does
+(`ceil(overhead_vcpus + vcpus)` vCPUs, and `overhead_memory` plus the memory in
+MiB rounded up to even), and measures that.
 
 Adding an entry does not create a policy target. Targets come from the manifest;
 the table is consulted only for the machine types they name, and an unknown one

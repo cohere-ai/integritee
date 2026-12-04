@@ -59,7 +59,8 @@ def rendered_cc_model(
     workload_count: int = 1,
     workload_name: str | None = None,
     gpu_label: str = "h100-80g",
-    gpu_limits: tuple = (),
+    limits: tuple = (),
+    init_limits: tuple = (),
     guest: str | None = None,
 ) -> str:
     if initdata == "":
@@ -86,13 +87,16 @@ def rendered_cc_model(
         if guest is not None:
             annotations["io.katacontainers.config.hypervisor.guest"] = guest
         template_spec = {}
-        if gpu_limits:
-            template_spec["containers"] = [
-                {"name": f"c{i}"}
-                if limit is None
-                else {"name": f"c{i}", "resources": {"limits": {"nvidia.com/gpu": limit}}}
-                for i, limit in enumerate(gpu_limits)
-            ]
+        for key, containers in (
+            ("containers", limits), ("initContainers", init_limits),
+        ):
+            if containers:
+                template_spec[key] = [
+                    {"name": f"c{i}"}
+                    if limit is None
+                    else {"name": f"c{i}", "resources": {"limits": limit}}
+                    for i, limit in enumerate(containers)
+                ]
         if runtime_class is not None:
             template_spec["runtimeClassName"] = runtime_class
         documents.append(
@@ -314,6 +318,7 @@ def test_derive_rejects_invalid_rendered_target(model_id, kwargs, message):
 
 
 GUEST_DIGEST = "sha256:" + "b" * 64
+OCI_LIMITS = {"cohere.com/cc-gpu-2": 1, "cpu": "50500m", "memory": "788736Mi"}
 
 
 def rendered_oci_model(name: str, **kwargs) -> str:
@@ -326,14 +331,14 @@ def rendered_oci_model(name: str, **kwargs) -> str:
             "machine_type": None,
             "image": None,
             "gpu_label": "b200",
-            "gpu_limits": (2,),
+            "limits": (OCI_LIMITS, None),
             "guest": GUEST_DIGEST,
             **kwargs,
         },
     )
 
 
-def test_derive_oci_target_from_gpu_shape_and_guest_digest(tmp_path, monkeypatch):
+def test_derive_oci_target_from_pod_limits_and_guest_digest(tmp_path, monkeypatch):
     derive = load_action(
         "derive_manifest_oci_target",
         ".github/actions/derive-manifest/derive.py",
@@ -348,9 +353,14 @@ def test_derive_oci_target_from_gpu_shape_and_guest_digest(tmp_path, monkeypatch
             machine_type="Standard_NCC40ads_H100_v5",
             image=AZURE_IMAGE,
         ),
-        # GPU limits add up across containers, and string quantities count.
+        # Limits add up across app containers, in any quantity form.
         "cmp-l-oci-cc": rendered_oci_model(
-            "cmp-l-oci-cc", gpu_limits=(None, "4", 4)
+            "cmp-l-oci-cc",
+            limits=(
+                None,
+                {"cohere.com/cc-gpu-4": "2", "cpu": 50, "memory": "760Gi"},
+                {"cpu": "0.5", "memory": "256Mi"},
+            ),
         ),
     }
 
@@ -367,6 +377,9 @@ def test_derive_oci_target_from_gpu_shape_and_guest_digest(tmp_path, monkeypatch
         "provider",
         "machine_type",
         "kata_guest_digest",
+        "gpus",
+        "vcpus",
+        "ram_gib",
         "initdata_file",
         "initdata_sha384",
         "added",
@@ -374,8 +387,11 @@ def test_derive_oci_target_from_gpu_shape_and_guest_digest(tmp_path, monkeypatch
     ]
     assert oci["model"] == "cmp-l-oci"
     assert oci["provider"] == "oci"
-    assert oci["machine_type"] == "8xB200"
+    assert oci["machine_type"] == "BM.GPU.B200.8"
     assert oci["kata_guest_digest"] == GUEST_DIGEST
+    assert oci["gpus"] == 8
+    assert oci["vcpus"] == 50.5
+    assert oci["ram_gib"] == 760.25
 
     validator = load_action(
         "validate_manifest_oci_target",
@@ -390,12 +406,20 @@ def test_derive_oci_target_from_gpu_shape_and_guest_digest(tmp_path, monkeypatch
         ({"guest": None}, "hypervisor.guest"),
         ({"guest": "b" * 64}, "is not sha256:<64 hex>"),
         ({"guest": "sha256:" + "B" * 64}, "is not sha256:<64 hex>"),
-        ({"gpu_label": "h100-80g"}, "cohere.com/gpu"),
-        ({"gpu_limits": (3,)}, "unknown machine_type '3xB200'"),
-        ({"gpu_limits": (None,)}, "unknown machine_type '0xB200'"),
-        ({"gpu_limits": ("1.5",)}, "invalid nvidia.com/gpu limit"),
-        ({"gpu_limits": (True,)}, "invalid nvidia.com/gpu limit"),
-        ({"gpu_limits": ()}, "spec.template.spec.containers"),
+        ({"limits": ({"cpu": "1", "memory": "1Gi"},)}, "need cohere.com/cc-gpu-<N>"),
+        ({"limits": ({**OCI_LIMITS, "cohere.com/cc-gpu-2": "1.5"},)},
+         "invalid cohere.com/cc-gpu-2 limit"),
+        ({"limits": ({**OCI_LIMITS, "cohere.com/cc-gpu-2": True},)},
+         "invalid cohere.com/cc-gpu-2 limit"),
+        ({"limits": ({**OCI_LIMITS, "nvidia.com/gpu": 2},)}, "not nvidia.com/gpu"),
+        ({"limits": ({"cohere.com/cc-gpu-2": 1, "memory": "1Gi"},)},
+         "need cohere.com/cc-gpu-<N>, CPU and memory limits"),
+        ({"limits": ({"cohere.com/cc-gpu-2": 1, "cpu": "1"},)},
+         "need cohere.com/cc-gpu-<N>, CPU and memory limits"),
+        ({"limits": ({**OCI_LIMITS, "cpu": "1.2.3"},)}, "invalid cpu limit"),
+        ({"limits": ({**OCI_LIMITS, "memory": "1GB"},)}, "invalid memory limit"),
+        ({"init_limits": ({"memory": "1Gi"},)}, "init container"),
+        ({"limits": ()}, "spec.template.spec.containers"),
         ({"runtime_class": "kata-remote"}, "kata-qemu-nvidia-gpu-tdx-runtime-rs"),
     ],
 )
@@ -413,6 +437,31 @@ def test_derive_rejects_invalid_oci_target(kwargs, message):
         )
 
 
+@pytest.mark.parametrize(
+    ("cpu", "memory", "vcpus", "ram_gib"),
+    [
+        ("50500m", "788736Mi", 50.5, 770.25),
+        (4, "120Gi", 4, 120),
+        # Memory is read to the MiB, as Kata reads it.
+        ("100m", "80G", 0.1, 76293 / 1024),
+    ],
+)
+def test_derive_reads_oci_pod_size_from_limits(cpu, memory, vcpus, ram_gib):
+    derive = load_action(
+        f"derive_manifest_oci_size_{cpu}",
+        ".github/actions/derive-manifest/derive.py",
+    )
+    limits = {"cohere.com/cc-gpu-2": 1, "cpu": cpu, "memory": memory}
+
+    fields = derive.extract_target_fields(
+        "cmp-l-oci-cc",
+        rendered_oci_model("cmp-l-oci-cc", limits=(limits,)),
+        derive.load_machine_types(),
+    )
+
+    assert (fields["vcpus"], fields["ram_gib"]) == (vcpus, ram_gib)
+
+
 def test_manifest_schema_keeps_image_fields_to_their_providers():
     validator = load_action(
         "validate_manifest_provider_image_fields",
@@ -425,19 +474,26 @@ def test_manifest_schema_keeps_image_fields_to_their_providers():
         "initdata_sha384": digest,
         "sources": [TEST_SHA],
     }
-    oci = {**base, "provider": "oci", "machine_type": "1xB200"}
+    limits = {"gpus": 2, "vcpus": 50.5, "ram_gib": 770.25}
+    oci = {**base, "provider": "oci", "machine_type": "BM.GPU.B200.8"}
     gcp = {**base, "provider": "gcp", "machine_type": "a3-highgpu-1g"}
 
     def errors(target: dict) -> list[str]:
         return validator.validate_schema({"schema_version": 2, "targets": [target]})
 
-    assert errors({**oci, "kata_guest_digest": GUEST_DIGEST}) == []
+    assert errors({**oci, "kata_guest_digest": GUEST_DIGEST, **limits}) == []
     assert errors({**gcp, "podvm_image_tag": "podvm-tag"}) == []
-    assert errors(oci)
-    assert errors({**oci, "kata_guest_digest": GUEST_DIGEST, "podvm_image_tag": "t"})
-    assert errors({**oci, "kata_guest_digest": "sha256:short"})
+    assert errors({**oci, **limits})
+    assert errors({**oci, "kata_guest_digest": GUEST_DIGEST})
+    assert errors({**oci, "kata_guest_digest": GUEST_DIGEST, **limits,
+                   "podvm_image_tag": "t"})
+    assert errors({**oci, "kata_guest_digest": "sha256:short", **limits})
+    assert errors({**oci, "kata_guest_digest": GUEST_DIGEST, **limits,
+                   "vcpus": "50.5"})
     assert errors(gcp)
     assert errors({**gcp, "podvm_image_tag": "t", "kata_guest_digest": GUEST_DIGEST})
+    assert errors({**gcp, "podvm_image_tag": "t", **limits})
+    assert errors({**gcp, "podvm_image_tag": "t", "gpus": 1})
 
 
 def test_target_hash_unchanged_for_targets_without_guest_digest():
@@ -464,11 +520,16 @@ def test_target_hash_unchanged_for_targets_without_guest_digest():
     oci = {
         **{k: v for k, v in target.items() if k != "podvm_image_tag"},
         "provider": "oci",
-        "machine_type": "1xB200",
+        "machine_type": "BM.GPU.B200.8",
         "kata_guest_digest": GUEST_DIGEST,
+        "gpus": 2,
+        "vcpus": 50.5,
+        "ram_gib": 770.25,
     }
     other_guest = {**oci, "kata_guest_digest": "sha256:" + "c" * 64}
     assert merge.target_hash(oci) != merge.target_hash(other_guest)
+    for field, value in (("gpus", 1), ("vcpus", 26.5), ("ram_gib", 386.25)):
+        assert merge.target_hash(oci) != merge.target_hash({**oci, field: value})
     assert merge.target_hash(oci) == merge.target_hash(dict(oci))
 
 
@@ -481,8 +542,11 @@ def test_merge_keeps_oci_targets_apart_by_guest(tmp_path, monkeypatch, capsys):
     target = {
         "model": "cmp-l-oci",
         "provider": "oci",
-        "machine_type": "1xB200",
+        "machine_type": "BM.GPU.B200.8",
         "kata_guest_digest": GUEST_DIGEST,
+        "gpus": 2,
+        "vcpus": 50.5,
+        "ram_gib": 770.25,
         "initdata_file": f"initdata/{digest}.toml",
         "initdata_sha384": digest,
         "sources": [TEST_SHA],

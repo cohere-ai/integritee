@@ -740,18 +740,27 @@ def test_gpu_policy_denies_a_b200_outside_its_section(
     assert _appraise(opa, policy, b200_claims, tmp_path)[denied] == DENIED[denied]
 
 
-def _oci_manifest(tmp_path: Path, targets: list[tuple[str, str, bytes]]) -> Path:
+# A 2-GPU pod's size on OCI, which Kata sized to 51 vCPUs and 789248 MiB.
+SIZE_2_GPUS = (2, 50.5, 770.25)
+
+
+def _oci_manifest(
+    tmp_path: Path, targets: list[tuple[str, bytes, tuple[int, float, float]]],
+) -> Path:
     initdata_dir = tmp_path / "initdata"
     initdata_dir.mkdir(exist_ok=True)
     lines = ["schema_version: 2", "targets:"]
-    for model, machine_type, body in targets:
+    for model, body, (gpus, vcpus, ram_gib) in targets:
         digest = hashlib.sha384(body).hexdigest()
         (initdata_dir / f"{digest}.toml").write_bytes(body)
         lines += [
             f"  - model: {model}",
             "    provider: oci",
-            f"    machine_type: {machine_type}",
+            "    machine_type: BM.GPU.B200.8",
             f"    kata_guest_digest: sha256:{'b' * 64}",
+            f"    gpus: {gpus}",
+            f"    vcpus: {vcpus}",
+            f"    ram_gib: {ram_gib}",
             f"    initdata_file: initdata/{digest}.toml",
             f"    initdata_sha384: {digest}",
             f"    sources: [{'b' * 40}]",
@@ -769,7 +778,12 @@ def kata_renderer(tmp_path, monkeypatch, tdx_claims):
         {"host_release": "kata-host-v1", "nvidia_driver_version": "620.70.06"},
     )
     host = generate.KataRelease("kata-host-v1", "sha256:h", tmp_path, {})
-    tree = generate.KataTree(host, guest, tmp_path / "config.toml", tmp_path)
+    config = tmp_path / "config.toml"
+    config.write_text(
+        "[hypervisor.qemu]\noverhead_vcpus = 0.5\noverhead_memory = 512\n"
+        "[runtime]\nstatic_sandbox_resource_mgmt = true\n"
+    )
+    tree = generate.KataTree(host, guest, config, tmp_path)
     monkeypatch.setattr(
         generate.GenerationContext, "get_kata_tree", lambda self, digest: tree
     )
@@ -786,15 +800,16 @@ def kata_renderer(tmp_path, monkeypatch, tdx_claims):
     return renderer, measured
 
 
-def test_renderer_measures_kata_targets_once_per_guest_and_machine_type(
+def test_renderer_measures_kata_targets_once_per_guest_and_vm_size(
     tmp_path, kata_renderer,
 ):
     renderer, measured = kata_renderer
-    initdata = [b'algorithm = "sha384"\nversion = "0.1.0"\n# %d\n' % i for i in range(3)]
+    initdata = [b'algorithm = "sha384"\nversion = "0.1.0"\n# %d\n' % i for i in range(4)]
     manifest = _oci_manifest(tmp_path, [
-        ("a", "2xB200", initdata[0]),
-        ("b", "2xB200", initdata[1]),
-        ("c", "8xB200", initdata[2]),
+        ("a", initdata[0], SIZE_2_GPUS),
+        ("b", initdata[1], SIZE_2_GPUS),
+        ("c", initdata[2], (8, 194.5, 3074.25)),
+        ("d", initdata[3], (2, 4, 120)),
     ])
     predicate = tmp_path / "predicate.json"
 
@@ -806,11 +821,12 @@ def test_renderer_measures_kata_targets_once_per_guest_and_machine_type(
         predicate_file=predicate,
     )
 
-    # One run per machine type, with the QEMU sizes it records in MiB.
-    assert measured == [(51, 789248, 2), (195, 3148544, 8)]
+    # One run per VM size, with Kata's overheads added.
+    assert measured == [(51, 789248, 2), (195, 3148544, 8), (5, 123392, 2)]
     policy = renderer.cpu_policy_file.read_text()
-    assert policy.count("tdx_executables_ok if {") == 2
-    assert policy.count("tdx_initdata_ok if {") == 3
+    assert policy.count("tdx_executables_ok if {") == 3
+    assert "BM.GPU.B200.8 with 2 GPUs, 51 vCPUs and 789248 MiB on" in policy
+    assert policy.count("tdx_initdata_ok if {") == 4
     assert '"620.70.06",' in renderer.gpu_policy_file.read_text()
 
     entry = json.loads(predicate.read_text())["targets"][0]
@@ -818,13 +834,16 @@ def test_renderer_measures_kata_targets_once_per_guest_and_machine_type(
     assert entry["kata_host"] == {"release": "kata-host-v1", "digest": "sha256:h"}
     assert set(entry["kata_tdx"]) == {"oci-bm-gpu-b200-emr-c06f2"}
     assert entry["initdata_hash"] == hashlib.sha384(initdata[0]).hexdigest()
+    assert entry["kata_vm"] == {"gpus": 2, "vcpus": 51, "memory_mib": 789248}
 
 
 def test_renderer_refuses_initdata_whose_digest_is_not_mrconfigid(
     tmp_path, kata_renderer, capsys,
 ):
     renderer, _ = kata_renderer
-    manifest = _oci_manifest(tmp_path, [("a", "2xB200", b'algorithm = "sha256"\n')])
+    manifest = _oci_manifest(
+        tmp_path, [("a", b'algorithm = "sha256"\n', SIZE_2_GPUS)],
+    )
 
     with pytest.raises(SystemExit):
         generate.generate_policy(
@@ -835,3 +854,22 @@ def test_renderer_refuses_initdata_whose_digest_is_not_mrconfigid(
         )
 
     assert "MRCONFIGID is not its SHA-384" in capsys.readouterr().err
+
+
+def test_renderer_refuses_more_gpus_than_the_host_has(
+    tmp_path, kata_renderer, capsys,
+):
+    renderer, measured = kata_renderer
+    body = b'algorithm = "sha384"\nversion = "0.1.0"\n'
+    manifest = _oci_manifest(tmp_path, [("a", body, (16, 50.5, 770.25))])
+
+    with pytest.raises(SystemExit):
+        generate.generate_policy(
+            manifest_file=manifest,
+            podvm_image="unused",
+            artifacts_dir=tmp_path / "artifacts",
+            renderers=[renderer],
+        )
+
+    assert "16 GPUs, but BM.GPU.B200.8 has 8" in capsys.readouterr().err
+    assert measured == []

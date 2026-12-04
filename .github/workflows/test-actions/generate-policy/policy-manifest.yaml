@@ -20,8 +20,11 @@ targets:
   initdata_sha384: 5af6ec69a7d2660e263b22c2370ebcb6ce5086af2bbc1fa81a6357f3748f6288ed1ecfad08dabd557c18a701373d4c13
 - model: cmp-l
   provider: oci
-  machine_type: 2xB200
+  machine_type: BM.GPU.B200.8
   kata_guest_digest: sha256:faabca9c34ba660d494393561be7e8f04dd877b3a50fc67c2ae6d63cb5006c19
+  gpus: 2
+  vcpus: 50.5
+  ram_gib: 770.25
   added: '2026-12-03'
   sources:
   - 8abd02c84e4764cb0e721a810588054f37bb6ca4

@@ -239,6 +239,9 @@ class GenerationContext:
         kata = self.artifacts_dir / "kata"
         name = guest_digest.removeprefix("sha256:")
         guest = fetch_kata_guest(guest_digest, kata / "guest" / name)
+        # TODO: read the Kata host release from the pod's runtime class, carried
+        # on the target by derive, and only check it against the guest's
+        # host_release here, rather than taking the host from the guest.
         tag = guest.info["host_release"]
         host = self._kata_hosts.get(tag)
         if host is None:

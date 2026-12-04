@@ -27,7 +27,7 @@ sys.path.insert(0, str(ACTION_ROOT))
 MACHINE_TYPE_FIELDS = {
     "gcp": {"provider", "tee", "ram_gib"},
     "azure": {"provider", "tee", "ram_gib"},
-    "oci": {"provider", "tee", "ram_gib", "gpus", "vcpus", "platforms"},
+    "oci": {"provider", "tee", "gpus", "platforms"},
 }
 # cvm-measure's --platform file format, which each OCI platforms entry follows.
 OCI_PLATFORM_FIELDS = {
@@ -78,21 +78,61 @@ def test_every_machine_type_declares_the_expected_fields():
     )
 
 
-def test_oci_machine_types_are_fixed_pod_shapes():
+def test_oci_machine_type_is_the_b200_host():
     table = manifest_contract.load_machine_types()
     oci = {name: entry for name, entry in table.items() if entry["provider"] == "oci"}
 
-    assert sorted(oci) == ["1xB200", "2xB200", "4xB200", "8xB200"]
-    for name, entry in oci.items():
-        assert name == f"{entry['gpus']}xB200"
-        assert entry["tee"] == "tdx"
-        assert entry["platforms"]
-        assert all(set(p) == OCI_PLATFORM_FIELDS for p in entry["platforms"])
-    # Kata's memory sizes are not whole GiB; ram_gib reads them to the MiB.
-    assert [manifest_contract.ram_mib(oci[name]) for name in sorted(oci)] == [
-        396032, 789248, 1575680, 3148544,
-    ]
-    assert manifest_contract.ram_mib(table["a3-highgpu-1g"]) == 234 * 1024
+    assert list(oci) == ["BM.GPU.B200.8"]
+    entry = oci["BM.GPU.B200.8"]
+    assert (entry["tee"], entry["gpus"]) == ("tdx", 8)
+    assert entry["platforms"]
+    assert all(set(p) == OCI_PLATFORM_FIELDS for p in entry["platforms"])
+
+
+def _kata_config(tmp_path, base: str, drop_in: str = "") -> Path:
+    config = tmp_path / "configuration.toml"
+    config.write_text(base)
+    if drop_in:
+        (tmp_path / "config.d").mkdir()
+        (tmp_path / "config.d" / "50-test.toml").write_text(drop_in)
+    return config
+
+
+KATA_SIZING = """
+[hypervisor.qemu]
+overhead_vcpus = 0.5
+overhead_memory = 512
+[runtime]
+static_sandbox_resource_mgmt = true
+"""
+
+
+@pytest.mark.parametrize(
+    "vcpus, ram_gib, expected",
+    [
+        # Captured on OCI: limits 50500m / 788736Mi gave -smp 51 -m 789248M.
+        (50.5, 770.25, (51, 789248)),
+        # vCPUs round up, to at least one; memory rounds up to an even MiB.
+        (4, 120, (5, 123392)),
+        (0.1, 76293 / 1024, (1, 76806)),
+    ],
+)
+def test_kata_vm_size_adds_kata_overheads(tmp_path, vcpus, ram_gib, expected):
+    config = _kata_config(tmp_path, KATA_SIZING)
+    assert measure.kata_vm_size(config, vcpus, ram_gib) == expected
+
+
+def test_kata_vm_size_reads_the_overheads_through_drop_ins(tmp_path):
+    config = _kata_config(
+        tmp_path, KATA_SIZING, "[hypervisor.qemu]\noverhead_vcpus = 1.0\n",
+    )
+    assert measure.kata_vm_size(config, 50.5, 770.25) == (52, 789248)
+
+
+def test_kata_vm_size_needs_static_sizing(tmp_path):
+    config = _kata_config(tmp_path, KATA_SIZING.replace("true", "false"))
+    with pytest.raises(ValueError, match="static_sandbox_resource_mgmt"):
+        measure.kata_vm_size(config, 50.5, 770.25)
 
 
 def test_manifest_contract_version_boundaries():
@@ -1310,8 +1350,11 @@ def test_ita_skips_oci_targets(tmp_path, capsys):
         "targets:\n"
         "  - model: cmp-l-oci\n"
         "    provider: oci\n"
-        "    machine_type: 2xB200\n"
+        "    machine_type: BM.GPU.B200.8\n"
+        "    gpus: 2\n"
         f"    kata_guest_digest: sha256:{'b' * 64}\n"
+        "    vcpus: 50.5\n"
+        "    ram_gib: 770.25\n"
         f"    initdata_file: initdata/{digest}.toml\n"
         f"    initdata_sha384: {digest}\n"
         f"    sources: [{'b' * 40}]\n"
