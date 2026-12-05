@@ -11,9 +11,10 @@
 #
 # Claims are NVIDIA's EAT payload passed through verbatim (nras_response.rs),
 # one device per appraisal, plus x-nvidia-overall-att-result lifted from the
-# JWT. The same claims (claims 3.0 on /v4) are featured in ITA policy but in
+# JWT. The same claims 3.0 (on /v4) are featured in ITA policy but in
 # a different envelope: flat under input.nvidia rather than nested per
-# device under input.nvgpu.claim_details.
+# device under input.nvgpu.claim_details. Claims 4.0 for B200 are not 
+# supported by ITA at the time of writing.
 #
 # Flat because Trustee sends one device per NRAS request and rejects a
 # response carrying more than one detached EAT. A multi-GPU node is handled
@@ -63,11 +64,8 @@ ${POLICY_VERSION_EXTENSION}
 
 gpu := input.nvidia
 
-# One entry per distinct driver version across the manifest's PodVM images.
-# An empty set denies, since indexing it is undefined.
-accepted_gpu_driver_versions := {
-${NVIDIA_DRIVER_VERSIONS}
-}
+# The checks below hold for every GPU model. Each model's section at the end
+# says how NRAS identifies it, which drivers it accepts, and any waiver.
 
 # 2: "An Attester has passed its hardware and/or firmware verifications
 #     needed to demonstrate that these are genuine/supported."
@@ -90,10 +88,10 @@ hardware := 2 if {
 	# captured report cannot be replayed.
 	gpu["x-nvidia-gpu-attestation-report-nonce-match"] == true
 
-	# The device really is the architecture it claims. Remote NRAS reports
-	# the model as "GH100".
+	# The device really is the architecture it claims, and is a GPU model
+	# with a section below.
 	gpu["x-nvidia-gpu-arch-check"] == true
-	gpu.hwmodel == "GH100"
+	known_gpu
 }
 
 # 3: "Only a recognized genuine set of approved executables have been
@@ -104,11 +102,7 @@ executables := 3 if {
 	# The comparison itself came out clean.
 	gpu.measres == "success"
 	gpu["x-nvidia-overall-att-result"] == true
-}
-
-executables := 3 if {
-	rims_verified
-	firmware_mismatch_waived
+	opaque_data_ok
 }
 
 # NRAS compared the device's measurements against the driver and VBIOS
@@ -149,10 +143,7 @@ rims_verified if {
 configuration := 2 if {
 	gpu
 	device_locked_down
-
-	# NRAS reports the upstream driver version, without the Ubuntu packaging
-	# suffix that measurements.json records.
-	gpu["x-nvidia-gpu-driver-version"] in accepted_gpu_driver_versions
+	driver_accepted
 }
 
 # Secure boot on and debug off: without both, the measurements above say
@@ -160,6 +151,35 @@ configuration := 2 if {
 device_locked_down if {
 	gpu.secboot == true
 	gpu.dbgstat == "disabled"
+}
+
+##### H100 (Azure peer pods)
+#
+# Remote NRAS reports the model as "GH100".
+h100 if gpu.hwmodel == "GH100"
+
+known_gpu if h100
+
+# One entry per distinct driver version across the manifest's PodVM images.
+# An empty set denies, since indexing it is undefined.
+accepted_h100_driver_versions := {
+${H100_DRIVER_VERSIONS}
+}
+
+opaque_data_ok if h100
+
+# NRAS reports the upstream driver version, without the Ubuntu packaging
+# suffix that measurements.json records.
+driver_accepted if {
+	h100
+	gpu["x-nvidia-gpu-driver-version"] in accepted_h100_driver_versions
+}
+
+# The Azure firmware mismatch below is waived, for executables and for the
+# secure boot and debug claims NRAS then leaves out.
+executables := 3 if {
+	rims_verified
+	firmware_mismatch_waived
 }
 
 # NVIDIA's verifiers do not read these from the device: they emit both only
@@ -175,6 +195,7 @@ device_locked_down if {
 # peer pods, the same index ITA policy waives on GCP with differing values:
 # https://github.com/NVIDIA/nvtrust/issues/132
 firmware_mismatch_waived if {
+	h100
 	gpu["x-nvidia-overall-att-result"] == false
 	{"fail", "comparison-fail"}[gpu.measres]
 
@@ -187,4 +208,32 @@ firmware_mismatch_waived if {
 	record.goldenValue == "059b32e712a153f490dbfb7976a9e275d789e28bd4803c357def2b6123327c430526bfaecc200f496d4e149fc5eade03"
 	record.runtimeSize == 48
 	record.runtimeValue == "a88ad47656c234338b2bc2055d04d61e07f08f2deecab303f2f7309fdeae239728d4ec1fa0279eb36c6ab782a289bdbd"
+}
+
+##### B200
+#
+# Remote NRAS reports the model as "GB100". Driver 620's RIMs resolve only
+# under claims 4.0, which Trustee requests for GPUs.
+b200 if {
+	gpu.hwmodel == "GB100"
+	gpu["x-nvidia-gpu-claims-version"] == "4.0"
+}
+
+known_gpu if b200
+
+# One entry per distinct driver version across the manifest's Kata guests.
+accepted_b200_driver_versions := {
+${B200_DRIVER_VERSIONS}
+}
+
+# Claims 4.0 also compare opaque data, such as minimum SVNs, against the
+# RIMs; null when every reference value is met.
+opaque_data_ok if {
+	b200
+	gpu["x-nvidia-mismatch-opaque-data-records"] == null
+}
+
+driver_accepted if {
+	b200
+	gpu["x-nvidia-gpu-driver-version"] in accepted_b200_driver_versions
 }

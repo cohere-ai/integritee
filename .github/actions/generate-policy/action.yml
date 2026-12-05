@@ -6,7 +6,7 @@ inputs:
     description: "Path to a policy-manifest.yaml file"
     required: true
   github-token:
-    description: "GitHub token with read access to cohere-cc-baselines and GHCR"
+    description: "GitHub token with read access to cohere-cc-baselines and GHCR, and to cohere-ai/kata-containers attestations"
     required: true
   output-artifacts-dir:
     description: "Path to write intermediate artifacts (baselines, firmware, UKI, per-target measurements)"

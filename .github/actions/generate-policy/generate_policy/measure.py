@@ -9,8 +9,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+import struct
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 
@@ -107,6 +110,90 @@ def compute_azure_snp_pcrs(
         "--uki", str(uki_path),
         "--disk", str(disk_path),
         "--initdata", str(initdata_toml),
+        "--output-format", "json",
+    ], output_dir)
+
+
+def kata_vm_size(
+    kata_config: Path, vcpus: float, ram_gib: float,
+) -> tuple[int, int]:
+    """The vCPUs and MiB of memory Kata gives QEMU for a pod of this size.
+
+    Follows runtime-rs's static sandbox sizing (resource/src/cpu_mem/
+    initial_size.rs) and its -smp (hypervisor/src/qemu/cmdline_generator.rs).
+    Kata adds overhead_vcpus and overhead_memory from its config to the pod's
+    limits, rounds memory up to an even MiB, and passes QEMU the vCPUs rounded
+    up. Kata holds vCPUs as f32, so they are summed in f32.
+    """
+    config = _load_kata_config(kata_config)
+    runtime = config.get("runtime", {})
+    if runtime.get("static_sandbox_resource_mgmt") is not True:
+        raise ValueError(
+            f"{kata_config}: static_sandbox_resource_mgmt is not true, so Kata "
+            "does not size the VM from the pod's limits"
+        )
+    hypervisor = config["hypervisor"][runtime.get("hypervisor_name", "qemu")]
+    for key in ("overhead_vcpus", "overhead_memory"):
+        if key not in hypervisor:
+            raise ValueError(f"{kata_config}: {key} is not set")
+
+    total_vcpus = _f32(_f32(hypervisor["overhead_vcpus"]) + _f32(vcpus))
+    memory_mib = round(ram_gib * 1024)
+    memory_mib += memory_mib % 2
+    return (
+        math.ceil(max(total_vcpus, 1.0)),
+        hypervisor["overhead_memory"] + memory_mib,
+    )
+
+
+def _f32(value: float) -> float:
+    return struct.unpack("f", struct.pack("f", value))[0]
+
+
+def _load_kata_config(path: Path) -> dict:
+    """A Kata config with its config.d drop-ins merged over it in name order,
+    as Kata and cvm-measure read it."""
+    config = tomllib.loads(path.read_text())
+    drop_in_dir = path.parent / "config.d"
+    if drop_in_dir.is_dir():
+        for drop_in in sorted(drop_in_dir.glob("*.toml")):
+            config = _merge(config, tomllib.loads(drop_in.read_text()))
+    return config
+
+
+def _merge(base: dict, over: dict) -> dict:
+    merged = dict(base)
+    for key, value in over.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = _merge(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def compute_kata_tdx_measurements(
+    kata_config: Path,
+    kata_dir: Path,
+    platform_file: Path,
+    vcpus: int,
+    memory_mib: int,
+    gpus: int,
+    output_dir: Path,
+) -> dict:
+    """Compute a Kata TDX pod VM's registers and write measurements.json.
+
+    No initdata: MRCONFIGID is the initdata's digest itself, so it needs no
+    measuring.
+    """
+    output_dir.mkdir(parents=True, exist_ok=True)
+    return _run_cvm_measure([
+        "cvm-measure", "kata-tdx",
+        "--kata-config", str(kata_config),
+        "--kata-dir", str(kata_dir),
+        "--platform", str(platform_file),
+        "--vcpus", str(vcpus),
+        "--memory-mib", str(memory_mib),
+        "--gpus", str(gpus),
         "--output-format", "json",
     ], output_dir)
 

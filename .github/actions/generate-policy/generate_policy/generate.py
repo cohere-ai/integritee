@@ -11,9 +11,11 @@ Returns structured predicate data so the caller can persist it.
 
 from __future__ import annotations
 
+import filecmp
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from collections.abc import Iterable
@@ -23,7 +25,13 @@ from typing import Protocol
 
 import yaml
 
-from .fetch import fetch_oci_digest, fetch_uki
+from .fetch import (
+    KataRelease,
+    fetch_kata_guest,
+    fetch_kata_host,
+    fetch_oci_digest,
+    fetch_uki,
+)
 from .manifest_contract import (
     load_machine_types as load_contract_machine_types,
     load_manifest_targets,
@@ -85,7 +93,7 @@ def resolve_nvidia_driver_versions(
     """
     versions: dict[str, str] = {}
     for target in targets:
-        podvm_tag = target.get("podvm_image_tag")
+        podvm_tag = target.get("peerpod_spec", {}).get("podvm_image_tag")
         if not podvm_tag or podvm_tag in versions:
             continue
         meas_file = artifacts_dir / "uki" / podvm_tag / "measurements.json"
@@ -124,6 +132,20 @@ class PodVMArtifact:
     ref: str
     uki_path: Path
     digest: str
+
+
+@dataclass(frozen=True)
+class KataTree:
+    """A Kata guest installed in its host release's tree, ready to measure.
+
+    kata_config is the host's runtime config with only this guest's drop-in
+    beside it, and kata_dir the host tree's /opt/kata.
+    """
+
+    host: KataRelease
+    guest: KataRelease
+    kata_config: Path
+    kata_dir: Path
 
 
 @dataclass(frozen=True)
@@ -172,6 +194,12 @@ class GenerationContext:
     _initdata: dict[str, bytes] = field(
         default_factory=dict, init=False, repr=False
     )
+    _kata_hosts: dict[str, KataRelease] = field(
+        default_factory=dict, init=False, repr=False
+    )
+    _kata_trees: dict[str, KataTree] = field(
+        default_factory=dict, init=False, repr=False
+    )
 
     def get_podvm(self, podvm_tag: str) -> PodVMArtifact:
         """Pull and extract a PodVM image once per tag.
@@ -195,6 +223,86 @@ class GenerationContext:
         )
         self._podvms[podvm_ref] = artifact
         return artifact
+
+    def get_kata_tree(self, guest_digest: str) -> KataTree:
+        """Pull a Kata guest and its host once each, and install the guest.
+
+        Every guest built for a host shares its tree: each guest's files go
+        in its own install_dir, and each gets a config dir holding only its
+        own drop-in, so a measurement never reads another guest's files.
+        """
+        tree = self._kata_trees.get(guest_digest)
+        if tree is not None:
+            print(f"  Reusing Kata guest: {guest_digest}")
+            return tree
+
+        kata = self.artifacts_dir / "kata"
+        name = guest_digest.removeprefix("sha256:")
+        guest = fetch_kata_guest(guest_digest, kata / "guest" / name)
+        # TODO: read the Kata host release from the pod's runtime class, carried
+        # on the target by derive, and only check it against the guest's
+        # host_release here, rather than taking the host from the guest.
+        tag = guest.info["host_release"]
+        host = self._kata_hosts.get(tag)
+        if host is None:
+            host = fetch_kata_host(tag, kata / "host" / tag)
+            self._kata_hosts[tag] = host
+        print(f"  Kata guest: {guest.tag} on {host.tag}")
+
+        # Absolute paths in the releases, under the extracted root.
+        root = host.dir / "root"
+        config = Path(host.info["config_path"])
+        install_dir = Path(guest.info["install_dir"])
+        if not install_dir.is_relative_to(host.info["guest_install_root"]):
+            raise ValueError(
+                f"{guest.tag}: install_dir {install_dir} is outside the host's "
+                f"{host.info['guest_install_root']}"
+            )
+        if Path(guest.info["config_d"]) != config.parent / "config.d":
+            raise ValueError(
+                f"{guest.tag}: config_d {guest.info['config_d']} is not "
+                f"{host.tag}'s config.d"
+            )
+
+        # install_dir is named by a hash of the guest's files, so another
+        # release may already have installed the same ones.
+        installed = root / install_dir.relative_to("/")
+        drop_in = guest.info["drop_in"]
+        files = [
+            path for path in guest.dir.iterdir()
+            if path.name not in (drop_in, "guest.json")
+        ]
+        if installed.exists():
+            if sorted(p.name for p in installed.iterdir()) != sorted(
+                p.name for p in files
+            ) or not all(
+                filecmp.cmp(path, installed / path.name, shallow=False)
+                for path in files
+            ):
+                raise ValueError(
+                    f"{guest.tag}: {install_dir} holds another guest's files"
+                )
+        else:
+            installed.mkdir(parents=True)
+            for path in files:
+                shutil.copy2(path, installed / path.name)
+
+        config_dir = kata / "config" / name
+        shutil.copytree(
+            root / config.parent.relative_to("/") / "config.d",
+            config_dir / "config.d",
+        )
+        shutil.copy2(root / config.relative_to("/"), config_dir / config.name)
+        shutil.copy2(guest.dir / drop_in, config_dir / "config.d" / drop_in)
+
+        tree = KataTree(
+            host=host,
+            guest=guest,
+            kata_config=config_dir / config.name,
+            kata_dir=root / "opt" / "kata",
+        )
+        self._kata_trees[guest_digest] = tree
+        return tree
 
     def get_initdata(self, target: dict) -> bytes:
         """Load and digest-check a target's initdata once.
@@ -222,7 +330,7 @@ class Renderer(Protocol):
         run the renderer that would overwrite it.
         """
 
-    def cannot_appraise(self, provider: str, machine: dict) -> str | None:
+    def cannot_appraise(self, machine: dict) -> str | None:
         """Why this renderer cannot appraise the target, or None if it can.
 
         The reason names the service, since it reaches the log as the
@@ -354,9 +462,7 @@ def generate_policy(
     for renderer in renderers:
         selected: list[ResolvedTarget] = []
         for candidate in resolved:
-            reason = renderer.cannot_appraise(
-                candidate.target["provider"], candidate.machine
-            )
+            reason = renderer.cannot_appraise(candidate.machine)
             if reason:
                 print(f"::notice::Skipping {candidate.target['model']}: {reason}")
                 continue

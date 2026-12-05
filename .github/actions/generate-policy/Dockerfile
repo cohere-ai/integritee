@@ -11,7 +11,7 @@ RUN apt-get update && \
 RUN pip install --no-cache-dir 'pyyaml>=6,<7' 'jsonschema>=4,<5'
 
 ARG CVM_MEASURE_REPO=https://github.com/cohere-ai/cvm-measure.git
-ARG CVM_MEASURE_REF=4f1303e281986dee98e7e098db594779f040a190
+ARG CVM_MEASURE_REF=8ce4a315071fa62bb69e6b91c41d83666944bf2f
 
 RUN git init /tmp/cvm-measure && \
     git -C /tmp/cvm-measure remote add origin "${CVM_MEASURE_REPO}" && \

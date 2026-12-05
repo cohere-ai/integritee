@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Integritee policy manifest v2",
+  "description": "v2 adds a spec per target: peerpod_spec (the pod VM image) or baremetal_spec (the Kata guest release and the pod's GPUs, vCPUs and memory). Readers upgrade v0 and v1 manifests in manifest_contract.load_manifest_targets().",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "targets"],
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "targets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/target"
+      }
+    }
+  },
+  "$defs": {
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "provider",
+        "machine_type",
+        "initdata_file",
+        "initdata_sha384",
+        "sources"
+      ],
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider": {
+          "enum": ["gcp", "azure", "oci"]
+        },
+        "machine_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "peerpod_spec": {
+          "$ref": "#/$defs/peerpod_spec"
+        },
+        "baremetal_spec": {
+          "$ref": "#/$defs/baremetal_spec"
+        },
+        "initdata_file": {
+          "type": "string",
+          "pattern": "^initdata/[0-9a-f]{96}\\.toml$"
+        },
+        "initdata_sha384": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{96}$"
+        },
+        "added": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "required": ["peerpod_spec"]
+        },
+        {
+          "required": ["baremetal_spec"]
+        }
+      ]
+    },
+    "peerpod_spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["podvm_image_tag"],
+      "properties": {
+        "podvm_image_tag": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "baremetal_spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kata_guest_digest", "gpus", "vcpus", "ram_gib"],
+      "properties": {
+        "kata_guest_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "gpus": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "vcpus": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "ram_gib": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    }
+  }
+}

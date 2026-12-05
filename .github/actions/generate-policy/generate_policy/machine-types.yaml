@@ -3,36 +3,66 @@
 # properties of the machine type, not of a target, so they are looked up at
 # generation time rather than copied onto every target in the manifest.
 #
-# All three fields are required for every entry.
+# Every entry needs provider, deployment and tee, and may name a gpu. Peer-pod
+# entries also need ram_gib; bare-metal entries also need platforms, and give
+# gpus exactly when they name a gpu (a host without one takes no GPUs).
 #
-# platform  Where the guest runs. Selects which firmware and attestation
-#           evidence shape to expect.
+# provider   Where the guest runs. Every manifest target also records
+#            `provider`, and manifest_contract.target_provider() requires the
+#            two to match. Supporting a machine type offered by more than one
+#            provider means making this a list and relaxing the check to
+#            membership; the manifest does not change.
+# deployment How pods reach a TEE: `peerpod`, a cloud confidential VM per pod
+#            booting a pod VM image, or `baremetal`, a Kata pod VM on the host
+#            booting our Kata guest releases. A target's spec must match it
+#            (peerpod_spec or baremetal_spec).
+# tee        The evidence the host's TEE produces, which decides the verifier
+#            and so the policy section: `tdx` for a plain TD quote, and `azsnp`
+#            for Azure's SEV-SNP behind a vTPM (an Azure TDX peer pod would be
+#            `aztdx`).
+# gpu        The GPU model, if the host has GPUs. Decides which section of the
+#            GPU policy a target's NVIDIA driver goes in.
+# ram_gib    Guest memory, as advertised for the SKU. Only the TDX path
+#            consumes it, via `cvm-measure tdx --ram`, where MRTD covers the
+#            RAM topology through the TD Handover Block.
 #
-#           Manifest schema v1 also records `provider` on every target, and
-#           manifest_contract.target_provider() requires it to equal this
-#           field. Today that makes it derivable, and that is deliberate:
-#           each target states where it runs without a lookup here, and the
-#           manifest format already fits a machine type offered by more than
-#           one provider. Supporting that means making `platform` a list and
-#           relaxing the equality check to membership; the manifest does not
-#           change.
-# tee       Confidential computing technology. Decides which policy a target
-#           can appear in, since each attestation service appraises one
-#           evidence shape per section.
-# ram_gib   Guest memory as advertised for the SKU. Today only the TDX path
-#           consumes it, via `cvm-measure tdx --ram`, where MRTD covers the
-#           RAM topology through the TD Handover Block.
+# A bare-metal entry is the host shape. Kata sizes each pod VM from its pod, so
+# every target carries its own gpus, vcpus and ram_gib.
+#
+# gpus       Number of GPUs on the host: the most a target may pass through.
+# platforms  Host facts cvm-measure kata-tdx takes as its --platform file, one
+#            entry per CPU model and stepping the host may present, since each
+#            gives its own RTMR0.
 #
 # Adding a machine type here does not create a policy target. Targets come
 # from the manifest; derive.py and validate_manifest.py only check that a
 # target's machine_type is defined below.
 
 a3-highgpu-1g:
-  platform: gcp
+  provider: gcp
+  deployment: peerpod
   tee: tdx
+  gpu: H100
   ram_gib: 234
 
 Standard_NCC40ads_H100_v5:
-  platform: azure
-  tee: snp
+  provider: azure
+  deployment: peerpod
+  tee: azsnp
+  gpu: H100
   ram_gib: 320
+
+BM.GPU.B200.8:
+  provider: oci
+  deployment: baremetal
+  tee: tdx
+  gpu: B200
+  gpus: 8
+  platforms:
+    # OCI BM.GPU.B200.8 with Xeon Platinum 8592+ (Emerald Rapids).
+    - name: oci-bm-gpu-b200-emr-c06f2
+      cpuid_1_eax: "0x000c06f2"
+      cpuid_1_edx: "0x1fa9fbff"
+      phys_bits: 52
+      guest_phys_bits: 0
+      gpu_bars: ["256GiB", "64MiB", "32MiB"]

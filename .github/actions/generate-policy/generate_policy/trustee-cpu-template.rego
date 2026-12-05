@@ -156,3 +156,84 @@ ${AZSNP_IMAGE_BLOCKS}
 # Kept separate from the image blocks, so any approved image pairs with any
 # approved initdata.
 ${AZSNP_INITDATA_BLOCKS}
+
+##### Intel TDX (tdx): bare-metal Kata pod VMs
+#
+# Every rule is guarded on the attester key (tdx), as the Azure section is.
+# Quote fields arrive as lowercase hex strings under quote.body. tcb_status
+# and tcb_date come from Intel's collateral.
+tdx := input.tdx
+
+tdx_zero := "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+
+default tdx_executables_ok := false
+
+default tdx_initdata_ok := false
+
+# An up-to-date TCB, or one out of date for less than two years.
+tdx_tcb_ok if {
+	tdx.tcb_status in {
+		"UpToDate",
+		"SWHardeningNeeded",
+		"ConfigurationNeeded",
+		"ConfigurationAndSWHardeningNeeded",
+	}
+}
+
+tdx_tcb_ok if {
+	tdx.tcb_status in {"OutOfDate", "OutOfDateConfigurationNeeded"}
+	expiry := time.add_date(time.parse_rfc3339_ns(tdx.tcb_date), 2, 0, 0)
+	expiry > time.now_ns()
+}
+
+# Intel's TDX module, with no SEAM attributes set.
+tdx_seam_ok if {
+	tdx.quote.body.mrsigner_seam == tdx_zero
+	tdx.quote.body.seam_attributes == "0000000000000000"
+}
+
+# Debug off and SEPT_VE_DISABLE on, and no owner set by the host.
+tdx_td_ok if {
+	tdx.quote.body.td_attributes == "0000001000000000"
+	tdx.quote.body.mr_owner == tdx_zero
+	tdx.quote.body.mr_owner_config == tdx_zero
+}
+
+executables := 3 if {
+	tdx
+	tdx_executables_ok
+}
+
+hardware := 2 if {
+	tdx
+	tdx_tcb_ok
+	tdx_seam_ok
+}
+
+configuration := 2 if {
+	tdx
+	tdx_td_ok
+	tdx_initdata_ok
+}
+
+# One block per (Kata guest, machine type, platform variant), asserting the
+# boot registers together.
+#
+#   MRTD    OVMF.
+#   RTMR0   OVMF's configuration and the TD's hardware as QEMU lays it out:
+#           shape, CPU, GPUs, and the guest's disks.
+#   RTMR1   The guest kernel.
+#   RTMR2   The kernel command line, which pins the guest's images through
+#           their dm-verity root hashes.
+#
+# RTMR3 is left out: it grows with each image the pod pulls, which the
+# initdata's agent policy pins.
+${TDX_EXECUTABLES_BLOCKS}
+
+# One block per deployment initdata. Kata sets MRCONFIGID to the initdata's
+# SHA-384 at launch, and Trustee lifts it to init_data. In the guest, the
+# attestation agent refuses initdata whose hash differs from MRCONFIGID, and
+# the Kata agent refuses to start without initdata, so the pod runs the
+# initdata pinned here. Kept separate from the executables blocks, so any
+# approved guest pairs with any approved initdata.
+${TDX_INITDATA_BLOCKS}
