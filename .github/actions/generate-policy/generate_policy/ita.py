@@ -67,10 +67,11 @@ PLATFORM_FIELDS = ["rtmr1", "rtmr2"]
 MEASUREMENT_HEX_DIGITS = 96
 MEASUREMENT_RE = re.compile(rf"^[0-9a-f]{{{MEASUREMENT_HEX_DIGITS}}}$")
 
-# The platforms ITA can appraise with this renderer. Its firmware and baseline
-# inputs describe GCP TDX guests specifically, so another platform using TDX
-# must not be measured through this path.
-SUPPORTED_PLATFORMS = frozenset({("gcp", "tdx")})
+# The machine types ITA can appraise with this renderer, by (provider,
+# deployment, tee). Its firmware and baseline inputs describe GCP TDX peer
+# pods specifically, so another platform using TDX, bare metal included, must
+# not be measured through this path.
+SUPPORTED_PLATFORMS = frozenset({("gcp", "peerpod", "tdx")})
 
 
 def validate_measurement(field: str, value: object) -> str:
@@ -469,13 +470,13 @@ class ItaRenderer:
             *sorted(self.rim_dir.glob("*.json")),
         ]
 
-    def cannot_appraise(self, provider: str, machine: dict) -> str | None:
-        platform = (provider, machine["tee"])
+    def cannot_appraise(self, machine: dict) -> str | None:
+        platform = (machine["provider"], machine["deployment"], machine["tee"])
         if platform in SUPPORTED_PLATFORMS:
             return None
         return (
-            "ITA appraises GCP TDX evidence, not "
-            f"{provider} {machine['tee']}"
+            "ITA appraises GCP TDX peer pods, not "
+            f"{' '.join(platform)}"
         )
 
     def render(
@@ -642,7 +643,7 @@ class ItaRenderer:
         target = resolved.target
         model = target["model"]
         machine_type = target["machine_type"]
-        podvm_tag = target["podvm_image_tag"]
+        podvm_tag = target["peerpod_spec"]["podvm_image_tag"]
         target_dir = context.artifacts_dir / f"target-{resolved.index}"
 
         print(f"\n{'=' * 60}")

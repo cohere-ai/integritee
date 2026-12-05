@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Integritee policy manifest v2",
-  "description": "v2 adds OCI targets, which carry kata_guest_digest instead of podvm_image_tag, and the GPUs, vCPUs and memory Kata sizes their VM from. Readers upgrade v0 and v1 manifests in manifest_contract.load_manifest_targets().",
+  "description": "v2 adds a spec per target: peerpod_spec (the pod VM image) or baremetal_spec (the Kata guest release and the pod's GPUs, vCPUs and memory). Readers upgrade v0 and v1 manifests in manifest_contract.load_manifest_targets().",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "targets"],
@@ -41,25 +41,11 @@
           "type": "string",
           "minLength": 1
         },
-        "podvm_image_tag": {
-          "type": "string",
-          "minLength": 1
+        "peerpod_spec": {
+          "$ref": "#/$defs/peerpod_spec"
         },
-        "kata_guest_digest": {
-          "type": "string",
-          "pattern": "^sha256:[0-9a-f]{64}$"
-        },
-        "gpus": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "vcpus": {
-          "type": "number",
-          "exclusiveMinimum": 0
-        },
-        "ram_gib": {
-          "type": "number",
-          "exclusiveMinimum": 0
+        "baremetal_spec": {
+          "$ref": "#/$defs/baremetal_spec"
         },
         "initdata_file": {
           "type": "string",
@@ -83,32 +69,46 @@
           }
         }
       },
-      "if": {
-        "properties": {
-          "provider": {
-            "const": "oci"
-          }
+      "oneOf": [
+        {
+          "required": ["peerpod_spec"]
         },
-        "required": ["provider"]
-      },
-      "then": {
-        "required": [
-          "kata_guest_digest",
-          "gpus",
-          "vcpus",
-          "ram_gib"
-        ],
-        "not": {
-          "required": ["podvm_image_tag"]
+        {
+          "required": ["baremetal_spec"]
         }
-      },
-      "else": {
-        "required": ["podvm_image_tag"],
-        "properties": {
-          "kata_guest_digest": false,
-          "gpus": false,
-          "vcpus": false,
-          "ram_gib": false
+      ]
+    },
+    "peerpod_spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["podvm_image_tag"],
+      "properties": {
+        "podvm_image_tag": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "baremetal_spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kata_guest_digest", "gpus", "vcpus", "ram_gib"],
+      "properties": {
+        "kata_guest_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "gpus": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "vcpus": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "ram_gib": {
+          "type": "number",
+          "exclusiveMinimum": 0
         }
       }
     }

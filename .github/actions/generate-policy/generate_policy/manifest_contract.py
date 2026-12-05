@@ -15,34 +15,28 @@ MACHINE_TYPES_PATH = Path(__file__).with_name("machine-types.yaml")
 MANIFEST_SCHEMA = json.loads(MANIFEST_SCHEMA_PATH.read_text())
 SCHEMA_VERSION: int = MANIFEST_SCHEMA["properties"]["schema_version"]["const"]
 # Older versions a reader still upgrades, besides 0 (a manifest without a
-# schema_version field). Every v1 target is a valid v2 target: v2 only added
-# OCI targets, which carry kata_guest_digest instead of podvm_image_tag, and
-# the GPUs, vCPUs and memory Kata sizes their VM from.
+# schema_version field). Every v1 target is a peer-pod target, and becomes a v2
+# one by moving its podvm_image_tag into peerpod_spec.
 LEGACY_SCHEMA_VERSIONS = (1,)
 MANIFEST_TARGET_FIELDS = tuple(
     MANIFEST_SCHEMA["$defs"]["target"]["properties"]
 )
 
-TARGET_CONTENT_FIELDS = (
-    "model",
-    "provider",
-    "machine_type",
-    "podvm_image_tag",
-    "initdata_sha384",
-)
-# Hashed only when a target has them, so adding one leaves the hash of every
-# target without it unchanged.
-OPTIONAL_TARGET_CONTENT_FIELDS = (
-    "kata_guest_digest",
-    "gpus",
-    "vcpus",
-    "ram_gib",
-)
-PROVIDER_RUNTIMES = {
+# Bookkeeping a target's hash leaves out: when and from which commits it was
+# added, and where its initdata is stored. Every other field, including the
+# whole spec, defines the target. The hash is only compared within one run, so
+# changing what it covers needs no migration.
+TARGET_BOOKKEEPING_FIELDS = ("added", "sources", "initdata_file")
+PROVIDERS = tuple(MANIFEST_SCHEMA["$defs"]["target"]["properties"]["provider"]["enum"])
+DEPLOYMENTS = ("peerpod", "baremetal")
+# The Kubernetes runtime class a pod of each kind runs under. Peer pods use the
+# provider's cloud-api-adaptor; bare metal runs our Kata host release
+# everywhere.
+PEERPOD_RUNTIMES = {
     "gcp": "kata-remote",
     "azure": "kata-remote-azure",
-    "oci": "kata-qemu-nvidia-gpu-tdx-runtime-rs",
 }
+BAREMETAL_RUNTIME = "kata-qemu-nvidia-gpu-tdx-runtime-rs"
 
 
 def load_machine_types() -> dict[str, dict]:
@@ -101,13 +95,11 @@ def manifest_targets(document: object) -> tuple[int, list[dict]]:
 
 def target_content_hash(target: dict) -> str:
     """Hash the fields that define a policy target."""
-    values = [str(target.get(field, "")) for field in TARGET_CONTENT_FIELDS]
-    values.extend(
-        str(target[field])
-        for field in OPTIONAL_TARGET_CONTENT_FIELDS
-        if field in target
-    )
-    payload = json.dumps(values, separators=(",", ":")).encode()
+    content = {
+        key: value for key, value in target.items()
+        if key not in TARGET_BOOKKEEPING_FIELDS
+    }
+    payload = json.dumps(content, sort_keys=True, separators=(",", ":")).encode()
     return hashlib.sha256(payload).hexdigest()
 
 
@@ -133,7 +125,7 @@ def target_provider(
         provider = machine["provider"]
     if not isinstance(provider, str) or not provider:
         raise ValueError("provider must be a non-empty string")
-    if provider not in PROVIDER_RUNTIMES:
+    if provider not in PROVIDERS:
         raise ValueError(f"unsupported provider {provider!r}")
     if provider != machine["provider"]:
         raise ValueError(
@@ -141,6 +133,27 @@ def target_provider(
             f"{machine_type!r} provider {machine['provider']!r}"
         )
     return provider
+
+
+def target_spec(target: dict, machine: dict) -> str:
+    """The target's spec, which must be the one its machine type deploys."""
+    spec = f"{machine['deployment']}_spec"
+    present = [f"{deployment}_spec" for deployment in DEPLOYMENTS
+               if f"{deployment}_spec" in target]
+    if present != [spec]:
+        raise ValueError(
+            f"machine_type {target['machine_type']!r} is "
+            f"{machine['deployment']}, so the target needs {spec} alone, "
+            f"not {present or 'no spec'}"
+        )
+    return spec
+
+
+def runtime_class(provider: str, deployment: str) -> str | None:
+    """The runtime class a pod of this kind runs under, if supported."""
+    if deployment == "baremetal":
+        return BAREMETAL_RUNTIME
+    return PEERPOD_RUNTIMES.get(provider)
 
 
 def load_manifest_targets(
@@ -167,14 +180,22 @@ def load_manifest_targets(
             raise ValueError(f"targets[{index}]: {error}") from error
         with_provider = {**target, "provider": provider}
         if version != SCHEMA_VERSION:
-            # v0 GCP targets carried their machine type's ram_gib, which v2
-            # keeps for OCI targets only.
+            # v0 targets carried their machine type's ram_gib, which v2 drops.
             with_provider.pop("ram_gib", None)
-        upgraded.append({
+            if "podvm_image_tag" in with_provider:
+                with_provider["peerpod_spec"] = {
+                    "podvm_image_tag": with_provider.pop("podvm_image_tag"),
+                }
+        normalized = {
             field: with_provider[field]
             for field in MANIFEST_TARGET_FIELDS
             if field in with_provider
-        })
+        }
+        try:
+            target_spec(normalized, machine_types[normalized["machine_type"]])
+        except ValueError as error:
+            raise ValueError(f"targets[{index}]: {error}") from error
+        upgraded.append(normalized)
     if version != SCHEMA_VERSION:
         errors = schema_errors(
             {"schema_version": SCHEMA_VERSION, "targets": upgraded}

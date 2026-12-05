@@ -5,10 +5,10 @@ Confidential model IDs come from Blobheart's declarative model catalog. Each
 listed generated directory is rendered with kustomize, and all target data is
 read from the single confidential StatefulSet in that rendered output.
 
-GCP and Azure models run as peer pods, so their pod spec names the pod VM
-image and machine type in Kata annotations. OCI models aren't peer pods: a pod
-names its Kata guest release by digest instead, its machine type is the host
-shape, and Kata sizes its VM from its GPU, CPU and memory limits.
+The runtime class says how a model reaches a TEE. A peer pod's spec names its
+pod VM image and machine type in Kata annotations. A bare-metal pod names its
+Kata guest release by digest instead, runs on a bare-metal machine type, and
+Kata sizes its VM from its GPU, CPU and memory limits.
 """
 
 from __future__ import annotations
@@ -37,10 +37,13 @@ GENERATE_POLICY_ACTION = (
 sys.path.insert(0, str(GENERATE_POLICY_ACTION))
 
 from generate_policy.manifest_contract import (  # noqa: E402
-    PROVIDER_RUNTIMES,
+    BAREMETAL_RUNTIME,
+    PEERPOD_RUNTIMES,
+    PROVIDERS,
     SCHEMA_VERSION,
     load_machine_types,
     target_provider,
+    target_spec,
 )
 
 BLOBHEART_REPO = "cohere-ai/blobheart"
@@ -95,9 +98,9 @@ RENDERED_PATHS = {
 }
 CONTAINERS_PATH = ("spec", "template", "spec", "containers")
 INIT_CONTAINERS_PATH = ("spec", "template", "spec", "initContainers")
-# An OCI GPU partition of N NVLink-connected GPUs, requested as one unit.
+# A GPU partition of N NVLink-connected GPUs, requested as one unit, as our CC
+# clusters advertise them.
 CC_GPU_RESOURCE_RE = re.compile(r"cohere\.com/cc-gpu-([1-9][0-9]*)")
-OCI_MACHINE_TYPE = "BM.GPU.B200.8"
 KATA_GUEST_DIGEST_RE = re.compile(r"sha256:[0-9a-f]{64}")
 CPU_QUANTITY_RE = re.compile(r"([0-9]+(?:\.[0-9]+)?)(m?)")
 MEMORY_QUANTITY_RE = re.compile(
@@ -340,7 +343,7 @@ def extract_target_fields(
     model_id: str,
     built_yaml: str,
     machine_types: dict[str, dict],
-) -> dict[str, str | int]:
+) -> dict:
     """Extract and validate one target from rendered multi-document YAML."""
     try:
         documents = list(yaml.safe_load_all(built_yaml))
@@ -375,52 +378,72 @@ def extract_target_fields(
     initdata = _required_rendered_text(model_id, workload, "initdata")
     runtime_class = _required_rendered_text(model_id, workload, "runtime_class")
 
-    expected_runtime = PROVIDER_RUNTIMES.get(provider)
-    if expected_runtime is None:
+    if provider not in PROVIDERS:
         raise ValueError(
             f"model '{model_id}': unsupported field "
             f"'{'.'.join(RENDERED_PATHS['provider'])}' value '{provider}'"
         )
-    if runtime_class != expected_runtime:
-        raise ValueError(
-            f"model '{model_id}': field "
-            f"'{'.'.join(RENDERED_PATHS['runtime_class'])}' "
-            f"is '{runtime_class}' for provider '{provider}', expected "
-            f"'{expected_runtime}'"
-        )
-
-    if provider == "oci":
-        machine_type = OCI_MACHINE_TYPE
-        vm_size = _oci_pod_size(model_id, workload)
-        guest_digest = _kata_guest_digest(model_id, workload)
+    if runtime_class == BAREMETAL_RUNTIME:
+        deployment = "baremetal"
+        machine_type = _baremetal_machine_type(model_id, machine_types)
     else:
+        deployment = "peerpod"
+        expected_runtime = PEERPOD_RUNTIMES.get(provider)
+        if runtime_class != expected_runtime:
+            raise ValueError(
+                f"model '{model_id}': field "
+                f"'{'.'.join(RENDERED_PATHS['runtime_class'])}' "
+                f"is '{runtime_class}' for provider '{provider}', expected "
+                f"'{BAREMETAL_RUNTIME}' or a peer-pod runtime "
+                f"({expected_runtime or 'none for this provider'})"
+            )
         machine_type = _required_rendered_text(model_id, workload, "machine_type")
         image = _required_rendered_text(model_id, workload, "podvm_image")
 
+    target = {
+        "provider": provider,
+        "machine_type": machine_type,
+        f"{deployment}_spec": {},
+    }
     try:
-        target_provider(
-            {"provider": provider, "machine_type": machine_type},
-            machine_types,
-            SCHEMA_VERSION,
-        )
+        target_provider(target, machine_types, SCHEMA_VERSION)
+        target_spec(target, machine_types[machine_type])
     except ValueError as error:
         raise ValueError(
             f"model '{model_id}': invalid provider/machine type: {error}"
         ) from error
 
-    if provider == "oci":
-        image_field = {"kata_guest_digest": guest_digest, **vm_size}
+    if deployment == "baremetal":
+        target["baremetal_spec"] = {
+            "kata_guest_digest": _kata_guest_digest(model_id, workload),
+            **_baremetal_pod_size(model_id, workload),
+        }
     else:
-        image_field = {
+        target["peerpod_spec"] = {
             "podvm_image_tag": _podvm_image_tag(model_id, provider, image),
         }
 
-    return {
-        "provider": provider,
-        "machine_type": machine_type,
-        **image_field,
-        "initdata": initdata,
-    }
+    return {**target, "initdata": initdata}
+
+
+def _baremetal_machine_type(model_id: str, machine_types: dict[str, dict]) -> str:
+    """The bare-metal machine type a bare-metal pod runs on.
+
+    A bare-metal chart names no host, so this assumes the only bare-metal
+    machine type and fails while there are several. Since a target isn't tied
+    to one host, the plan once there are several is one target per bare-metal
+    machine type the pod fits on, by GPU count and model.
+    """
+    baremetal = [
+        name for name, machine in machine_types.items()
+        if machine["deployment"] == "baremetal"
+    ]
+    if len(baremetal) != 1:
+        raise ValueError(
+            f"model '{model_id}': a bare-metal pod needs exactly one bare-metal "
+            f"machine type to assume, found {baremetal or 'none'}"
+        )
+    return baremetal[0]
 
 
 def _kata_guest_digest(model_id: str, workload: dict) -> str:
@@ -464,7 +487,7 @@ def _quantity(model_id: str, name: str, value: object, pattern, scale) -> int:
     return int(amount.to_integral_value(rounding=decimal.ROUND_CEILING))
 
 
-def _oci_pod_size(model_id: str, workload: dict) -> dict:
+def _baremetal_pod_size(model_id: str, workload: dict) -> dict:
     """The pod's GPUs, vCPUs and memory.
 
     GPUs are requested as cohere.com/cc-gpu-<N> partitions of N GPUs each.
@@ -479,7 +502,7 @@ def _oci_pod_size(model_id: str, workload: dict) -> dict:
         if "cpu" in limits or "memory" in limits:
             raise ValueError(
                 f"model '{model_id}': init container CPU or memory limits "
-                "are not supported on oci"
+                "are not supported on bare metal"
             )
 
     gpus = millicores = memory = 0
@@ -494,7 +517,7 @@ def _oci_pod_size(model_id: str, workload: dict) -> dict:
                 gpus += int(partition.group(1)) * int(value)
             elif resource == "nvidia.com/gpu":
                 raise ValueError(
-                    f"model '{model_id}': oci pods request GPUs as "
+                    f"model '{model_id}': bare-metal pods request GPUs as "
                     "cohere.com/cc-gpu-<N>, not nvidia.com/gpu"
                 )
             elif resource == "cpu":
@@ -507,10 +530,10 @@ def _oci_pod_size(model_id: str, workload: dict) -> dict:
                     model_id, resource, value, MEMORY_QUANTITY_RE,
                     MEMORY_UNITS.__getitem__,
                 )
-    if not gpus or not millicores or not memory:
+    if not millicores or not memory:
         raise ValueError(
-            f"model '{model_id}': oci pods need cohere.com/cc-gpu-<N>, CPU and "
-            "memory limits, which size the Kata VM"
+            f"model '{model_id}': bare-metal pods need CPU and memory limits, "
+            "which size the Kata VM"
         )
     vcpus = millicores // 1000 if millicores % 1000 == 0 else millicores / 1000
     return {
@@ -604,15 +627,9 @@ def derive_manifest(
                 "provider": fields["provider"],
                 "machine_type": fields["machine_type"],
                 **{
-                    field: fields[field]
-                    for field in (
-                        "podvm_image_tag",
-                        "kata_guest_digest",
-                        "gpus",
-                        "vcpus",
-                        "ram_gib",
-                    )
-                    if field in fields
+                    spec: fields[spec]
+                    for spec in ("peerpod_spec", "baremetal_spec")
+                    if spec in fields
                 },
                 "initdata_file": initdata_file,
                 "initdata_sha384": initdata_sha384,

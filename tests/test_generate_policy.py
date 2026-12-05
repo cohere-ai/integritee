@@ -21,16 +21,17 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 ACTION_ROOT = REPO_ROOT / ".github" / "actions" / "generate-policy"
 sys.path.insert(0, str(ACTION_ROOT))
 
-# The schema of machine-types.yaml, by provider. Changing the table's structure
-# means updating these sets and the table; nothing else should need to name a
-# field.
+# The schema of machine-types.yaml, by deployment, besides the optional gpu
+# (and, on bare metal, the gpus that comes with it).
+# Changing the table's structure means updating these sets and the table;
+# nothing else should need to name a field.
 MACHINE_TYPE_FIELDS = {
-    "gcp": {"provider", "tee", "ram_gib"},
-    "azure": {"provider", "tee", "ram_gib"},
-    "oci": {"provider", "tee", "gpus", "platforms"},
+    "peerpod": {"provider", "deployment", "tee", "ram_gib"},
+    "baremetal": {"provider", "deployment", "tee", "platforms"},
 }
-# cvm-measure's --platform file format, which each OCI platforms entry follows.
-OCI_PLATFORM_FIELDS = {
+# cvm-measure's --platform file format, which each bare-metal platforms entry
+# follows.
+BAREMETAL_PLATFORM_FIELDS = {
     "name", "cpuid_1_eax", "cpuid_1_edx", "phys_bits", "guest_phys_bits", "gpu_bars",
 }
 
@@ -67,10 +68,18 @@ def test_every_machine_type_declares_the_expected_fields():
     table = generate.load_machine_types()
     assert table, "machine-types.yaml must not be empty"
 
+    def fields(entry: dict) -> set[str]:
+        expected = set(MACHINE_TYPE_FIELDS[entry["deployment"]])
+        if "gpu" in entry:
+            expected.add("gpu")
+            if entry["deployment"] == "baremetal":
+                expected.add("gpus")
+        return expected
+
     mismatched = {
-        machine_type: sorted(set(entry) ^ MACHINE_TYPE_FIELDS[entry["provider"]])
+        machine_type: sorted(set(entry) ^ fields(entry))
         for machine_type, entry in table.items()
-        if set(entry) != MACHINE_TYPE_FIELDS[entry["provider"]]
+        if set(entry) != fields(entry)
     }
     assert not mismatched, (
         f"machine-types.yaml entries disagree with the expected schema: "
@@ -78,15 +87,20 @@ def test_every_machine_type_declares_the_expected_fields():
     )
 
 
-def test_oci_machine_type_is_the_b200_host():
+def test_bare_metal_machine_type_is_the_oci_b200_host():
     table = manifest_contract.load_machine_types()
-    oci = {name: entry for name, entry in table.items() if entry["provider"] == "oci"}
+    baremetal = {
+        name: entry for name, entry in table.items()
+        if entry["deployment"] == "baremetal"
+    }
 
-    assert list(oci) == ["BM.GPU.B200.8"]
-    entry = oci["BM.GPU.B200.8"]
-    assert (entry["tee"], entry["gpus"]) == ("tdx", 8)
+    assert list(baremetal) == ["BM.GPU.B200.8"]
+    entry = baremetal["BM.GPU.B200.8"]
+    assert (entry["provider"], entry["tee"], entry["gpu"], entry["gpus"]) == (
+        "oci", "tdx", "B200", 8,
+    )
     assert entry["platforms"]
-    assert all(set(p) == OCI_PLATFORM_FIELDS for p in entry["platforms"])
+    assert all(set(p) == BAREMETAL_PLATFORM_FIELDS for p in entry["platforms"])
 
 
 def _kata_config(tmp_path, base: str, drop_in: str = "") -> Path:
@@ -503,7 +517,8 @@ def _unsupported_machine_type() -> str:
     return next(
         machine_type
         for machine_type, entry in generate.load_machine_types().items()
-        if (entry["provider"], entry["tee"]) not in ita.SUPPORTED_PLATFORMS
+        if (entry["provider"], entry["deployment"], entry["tee"])
+        not in ita.SUPPORTED_PLATFORMS
     )
 
 
@@ -1255,8 +1270,8 @@ class _StubRenderer:
     def policy_files(self) -> list[Path]:
         return [self.output_dir / f"{self.name}.rego"]
 
-    def cannot_appraise(self, provider: str, machine: dict) -> str | None:
-        self.considered_providers.append(provider)
+    def cannot_appraise(self, machine: dict) -> str | None:
+        self.considered_providers.append(machine["provider"])
         if self.tee is None or machine["tee"] == self.tee:
             return None
         return f"{self.name} appraises {self.tee}, not {machine['tee']}"
@@ -1341,8 +1356,9 @@ def test_each_renderer_sees_only_what_it_appraises(
     )
 
 
-def test_ita_skips_oci_targets(tmp_path, capsys):
-    """ITA appraises only GCP TDX, so an OCI target is skipped, not measured."""
+def test_ita_skips_baremetal_targets(tmp_path, capsys):
+    """ITA appraises only GCP TDX peer pods, so a bare-metal TDX target is
+    skipped, not measured."""
     digest = "a" * 96
     manifest = tmp_path / "manifest.yaml"
     manifest.write_text(
@@ -1351,10 +1367,11 @@ def test_ita_skips_oci_targets(tmp_path, capsys):
         "  - model: cmp-l-oci\n"
         "    provider: oci\n"
         "    machine_type: BM.GPU.B200.8\n"
-        "    gpus: 2\n"
-        f"    kata_guest_digest: sha256:{'b' * 64}\n"
-        "    vcpus: 50.5\n"
-        "    ram_gib: 770.25\n"
+        "    baremetal_spec:\n"
+        f"      kata_guest_digest: sha256:{'b' * 64}\n"
+        "      gpus: 2\n"
+        "      vcpus: 50.5\n"
+        "      ram_gib: 770.25\n"
         f"    initdata_file: initdata/{digest}.toml\n"
         f"    initdata_sha384: {digest}\n"
         f"    sources: [{'b' * 40}]\n"
@@ -1612,3 +1629,20 @@ def test_guests_sharing_an_install_dir_must_be_identical(
     else:
         with pytest.raises(ValueError, match="holds another guest's files"):
             context.get_kata_tree(second.digest)
+
+
+@pytest.mark.parametrize(
+    "machine, appraisable",
+    [
+        ({"provider": "gcp", "deployment": "peerpod", "tee": "tdx"}, True),
+        ({"provider": "gcp", "deployment": "baremetal", "tee": "tdx"}, False),
+        ({"provider": "oci", "deployment": "baremetal", "tee": "tdx"}, False),
+        ({"provider": "azure", "deployment": "peerpod", "tee": "azsnp"}, False),
+    ],
+)
+def test_ita_appraises_only_gcp_tdx_peer_pods(machine, appraisable):
+    reason = ita.ItaRenderer(
+        baselines_repo="owner/baselines", output_dir=Path("/nonexistent"),
+    ).cannot_appraise(machine)
+
+    assert (reason is None) is appraisable

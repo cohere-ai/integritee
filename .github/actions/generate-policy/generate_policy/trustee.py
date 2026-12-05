@@ -1,5 +1,5 @@
-"""The Trustee renderer: Azure SEV-SNP and OCI Kata TDX targets measured
-with cvm-measure.
+"""The Trustee renderer: Azure SEV-SNP peer pods and bare-metal Kata TDX
+targets measured with cvm-measure.
 
 Emits the pair of Rego files that Trustee's attestation service loads, one
 per TEE class. Nothing is uploaded anywhere: these ship as release assets
@@ -7,10 +7,10 @@ covered by the same Sigstore attestation as the ITA policy.
 
 Unlike ITA, which appraises one evidence shape, Trustee routes evidence to a
 verifier per attester and each verifier's claims land under its own input
-key. So the CPU policy is sectioned by attester and a target's (provider,
-tee) pair decides which section its reference values go in: az-snp-vtpm and
-tdx today. Adding one means a row in ATTESTERS, a placeholder pair in the
-template, and a block builder here.
+key. So the CPU policy is sectioned by attester and a target's machine type,
+by its (deployment, tee) pair, decides which section its reference values go
+in: az-snp-vtpm and tdx today. Adding one means a row in ATTESTERS, a
+placeholder pair in the template, and a block builder here.
 """
 
 from __future__ import annotations
@@ -50,15 +50,18 @@ CPU_POLICY_FILE = f"{POLICY_ID}_cpu.rego"
 GPU_POLICY_FILE = f"{POLICY_ID}_gpu.rego"
 
 # Which Trustee verifier produced a target's evidence, and so which input key
-# and template section its reference values belong to. This routes on claim
-# shape rather than measurement values, so it cannot be guessed from the
-# platform pair: (azure, tdx) would take az-tdx-vtpm rather than tdx, because
-# a vTPM platform emits PCRs alongside the TD quote. Adding a platform means
-# confirming which verifier upstream routes its evidence to.
+# and template section its reference values belong to, by the machine type's
+# (deployment, tee). The tee names the evidence shape, not just the TEE: Azure
+# wraps SEV-SNP in a vTPM (azsnp), and an Azure TDX peer pod would be aztdx
+# (az-tdx-vtpm) rather than tdx. A GCP peer pod's plain TD quote is
+# (peerpod, tdx), which has no section yet. Adding one means confirming which
+# verifier upstream routes its evidence to.
 ATTESTERS = {
-    ("azure", "snp"): "az-snp-vtpm",
-    ("oci", "tdx"): "tdx",
+    ("peerpod", "azsnp"): "az-snp-vtpm",
+    ("baremetal", "tdx"): "tdx",
 }
+# The GPU policy's sections, by machine type gpu.
+GPU_SECTIONS = ("H100", "B200")
 
 AZSNP = "az-snp-vtpm"
 TDX = "tdx"
@@ -335,11 +338,11 @@ class TrusteeRenderer:
     def policy_files(self) -> list[Path]:
         return [self.cpu_policy_file, self.gpu_policy_file]
 
-    def cannot_appraise(self, provider: str, machine: dict) -> str | None:
-        if (provider, machine["tee"]) in ATTESTERS:
+    def cannot_appraise(self, machine: dict) -> str | None:
+        if (machine["deployment"], machine["tee"]) in ATTESTERS:
             return None
         return (
-            f"no Trustee section for ({provider}, {machine['tee']})"
+            f"no Trustee section for ({machine['deployment']}, {machine['tee']})"
         )
 
     def render(
@@ -356,20 +359,27 @@ class TrusteeRenderer:
         tdx_executables_blocks: list[str] = []
         tdx_initdata_blocks: list[str] = []
         seen_tdx: set[tuple] = set()
-        b200_driver_versions: set[str] = set()
+        driver_versions: dict[str, set[str]] = {gpu: set() for gpu in GPU_SECTIONS}
 
         for resolved in targets:
+            gpu = resolved.machine.get("gpu")
+            if gpu is not None and gpu not in GPU_SECTIONS:
+                raise ValueError(
+                    f"{resolved.target['model']}: no Trustee GPU section for "
+                    f"{gpu}"
+                )
             attester = ATTESTERS[
-                (resolved.target["provider"], resolved.machine["tee"])
+                (resolved.machine["deployment"], resolved.machine["tee"])
             ]
             if attester == TDX:
                 variants, entry, guest = self._measure_kata_target(
                     resolved, context
                 )
                 predicate_targets[resolved.index] = entry
-                b200_driver_versions.add(
-                    to_nvat_driver_version(guest.info["nvidia_driver_version"])
-                )
+                if gpu is not None and entry["kata_vm"]["gpus"]:
+                    driver_versions[gpu].add(to_nvat_driver_version(
+                        guest.info["nvidia_driver_version"]
+                    ))
                 vm = entry["kata_vm"]
                 shape = (vm["gpus"], vm["vcpus"], vm["memory_mib"])
                 for variant, registers in variants.items():
@@ -403,8 +413,12 @@ class TrusteeRenderer:
 
             pcrs, entry = self._measure_target(resolved, context)
             predicate_targets[resolved.index] = entry
+            if gpu is not None:
+                driver_versions[gpu].update(resolve_nvidia_driver_versions(
+                    [resolved.target], context.artifacts_dir,
+                ))
 
-            podvm_tag = resolved.target["podvm_image_tag"]
+            podvm_tag = resolved.target["peerpod_spec"]["podvm_image_tag"]
             if podvm_tag not in seen_images:
                 seen_images.add(podvm_tag)
                 image_blocks.append(generate_image_block(podvm_tag, pcrs))
@@ -427,13 +441,10 @@ class TrusteeRenderer:
             tdx_initdata_blocks,
         )
         render_gpu_policy(
-            resolve_nvidia_driver_versions(
-                [resolved.target for resolved in targets],
-                context.artifacts_dir,
-            ),
+            sorted(driver_versions["H100"]),
             self.policy_version,
             self.gpu_policy_file,
-            sorted(b200_driver_versions),
+            sorted(driver_versions["B200"]),
         )
 
         return RenderResult(
@@ -475,15 +486,16 @@ class TrusteeRenderer:
                 f"{target['model']}: initdata declares algorithm "
                 f"{algorithm!r}, so MRCONFIGID is not its SHA-384"
             )
-        gpus = target["gpus"]
-        if gpus > machine["gpus"]:
+        spec = target["baremetal_spec"]
+        gpus = spec["gpus"]
+        if gpus > machine.get("gpus", 0):
             raise ValueError(
                 f"{target['model']}: {gpus} GPUs, but {target['machine_type']} "
-                f"has {machine['gpus']}"
+                f"has {machine.get('gpus', 0)}"
             )
-        tree = context.get_kata_tree(target["kata_guest_digest"])
+        tree = context.get_kata_tree(spec["kata_guest_digest"])
         vcpus, memory_mib = kata_vm_size(
-            tree.kata_config, target["vcpus"], target["ram_gib"],
+            tree.kata_config, spec["vcpus"], spec["ram_gib"],
         )
 
         variants: dict[str, dict] = {}
@@ -594,7 +606,7 @@ class TrusteeRenderer:
     ) -> tuple[dict, dict]:
         target = resolved.target
         model = target["model"]
-        podvm_tag = target["podvm_image_tag"]
+        podvm_tag = target["peerpod_spec"]["podvm_image_tag"]
 
         print(f"\n{'=' * 60}")
         print(f"Target {resolved.index}: {model}")

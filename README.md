@@ -44,7 +44,7 @@ The ITA policy is uploaded and referenced by id; the Trustee pair is only ever
 released for Trustee AS consumption. Both are covered by the same signed 
 attestation.
 
-OCI Kata TDX targets take the Trustee branch too: integritee pulls the target's
+Bare-metal Kata TDX targets take the Trustee branch too: integritee pulls the target's
 Kata guest release and the host release it was built for, checks both were
 signed by cohere-ai/kata-containers' release workflows on protected tags, and
 runs `cvm-measure kata-tdx` for MRTD + RTMR[0-2].
@@ -79,13 +79,13 @@ Every release contains:
   `opa eval -d ita_rp_policy.rego -d ita_rims.json -i claims.json 'data.ita_rp.allow'`;
   anything but `true` is a denial
 - `trustee_policy_cpu.rego` -- the Trustee CPU appraisal policy, for Azure SEV-SNP
-  and OCI Kata TDX
+  peer pods and bare-metal Kata TDX
 - `trustee_policy_gpu.rego` -- the Trustee GPU appraisal policy (uses NRAS), with
   H100 and B200 sections
 - `policy-manifest.yaml` -- every workload the policies cover
 - `policy-manifest-bundle.tar.gz` -- the manifest plus its content-addressed initdata
 - `predicate.json` -- in-toto predicate: per-target measurements and baseline refs
-  (for OCI targets, the Kata host and guest releases and their digests),
+  (for bare-metal targets, the Kata host and guest releases and their digests),
   `cvm_measure_version`, the `policy_id`, the `ita_rims` names, how many targets each policy covers,
   a `trustee_policies` block with each file's digest and the Azure platform
   reference values it accepts, the manifest commit, and the chain link
@@ -144,18 +144,24 @@ no policy it produced could admit a node at all.
 `attestation-policy/policy-manifest.yaml` (schema v2) lists one target per
 confidential model, derived from Blobheart by `derive-manifest`. Every target
 records its `model`, `provider`, `machine_type`, initdata and the Blobheart
-commits it came from. What it boots depends on the provider:
+commits it came from, plus exactly one spec saying what it boots. The spec must
+match its machine type's `deployment`, and the pod's runtime class decides
+which one derive writes:
 
-- GCP and Azure models run as peer pods, so a target names its pod VM image in
-  `podvm_image_tag`.
-- OCI models aren't peer pods, so a target names its Kata guest release in
+- `peerpod_spec`: a peer pod (runtime class `kata-remote` on GCP,
+  `kata-remote-azure` on Azure) names its pod VM image in `podvm_image_tag`.
+- `baremetal_spec`: a bare-metal Kata pod (runtime class
+  `kata-qemu-nvidia-gpu-tdx-runtime-rs`) names its Kata guest release in
   `kata_guest_digest`, the `kata-guest` OCI manifest digest from the pod's
   `io.katacontainers.config.hypervisor.guest` annotation. Kata sizes the pod VM
-  from the pod's limits, so the target also records the app containers'
-  summed limits: `gpus`, from its `cohere.com/cc-gpu-<N>` partitions of N
-  GPUs, and its CPU and memory as `vcpus` and `ram_gib`. All three are required.
+  from the pod's limits, so the spec also records the app containers' summed
+  limits: `gpus`, from its `cohere.com/cc-gpu-<N>` partitions of N GPUs (0 if
+  none), and its CPU and memory as `vcpus` and `ram_gib`. CPU and memory limits
+  are required. A bare-metal chart do not indicate machine types so assumed to
+  be the baremetal machine type listed in this repo.
 
-Readers upgrade a v0 or v1 manifest on load; `validate-manifest` accepts only
+Readers upgrade a v0 or v1 manifest on load, moving `podvm_image_tag` into
+`peerpod_spec`; target hashes don't change. `validate-manifest` accepts only
 the current version.
 
 ### Machine types
@@ -164,32 +170,41 @@ Hardware facts live in
 `.github/actions/generate-policy/generate_policy/machine-types.yaml`, keyed by
 the manifest's `machine_type` rather than repeated on every target:
 
-- `provider` (`gcp`, `azure`, `oci`) and `tee` (`tdx`, `snp`) decide which
-  policies can appraise a target. ITA appraises GCP TDX evidence, so a target
+- `provider` (`gcp`, `azure`, `oci`) is where the guest runs; every target
+  repeats it and must match.
+- `deployment` (`peerpod`, `baremetal`) is how pods reach a TEE, and decides
+  which spec a target carries.
+- `tee` is the evidence the host produces: `tdx` for a plain TD quote, `azsnp`
+  for Azure's SEV-SNP behind a vTPM. With `deployment` it decides which
+  policies can appraise a target. ITA appraises GCP TDX peer pods, so a target
   on anything else is skipped with a notice instead of measured, before any
-  baseline lookup that would fail for it. The Trustee renderer maps the pair to
-  a verifier -- today `(azure, snp)` to `az-snp-vtpm` and `(oci, tdx)` to
-  `tdx` -- and skips a pair it has no section for.
-- `ram_gib` feeds `cvm-measure tdx --ram`, since MRTD covers the RAM topology
-  through the TD Handover Block.
+  baseline lookup that would fail for it. The Trustee renderer maps
+  `(deployment, tee)` to a verifier -- today `(peerpod, azsnp)` to
+  `az-snp-vtpm` and `(baremetal, tdx)` to `tdx` -- and skips a pair it has no
+  section for.
+- `gpu` (`H100`, `B200`), if the host has GPUs, decides which section of the
+  Trustee GPU policy a target's NVIDIA driver goes in.
+- `ram_gib` (peer pods) feeds `cvm-measure tdx --ram`, since MRTD covers the
+  RAM topology through the TD Handover Block.
 
-OCI models aren't peer pods, so an OCI entry is the bare-metal host shape,
-`BM.GPU.B200.8`. It records the host's `gpus`, the most a target may ask for,
-and `platforms`: the host facts `cvm-measure kata-tdx` takes as its
-`--platform` file. The pod VM's size comes from the target: generate adds the
-overheads in the Kata host release's config to the target's, as Kata does
-(`ceil(overhead_vcpus + vcpus)` vCPUs, and `overhead_memory` plus the memory in
-MiB rounded up to even), and measures that.
+A bare-metal entry is the host shape, e.g. `BM.GPU.B200.8`. It records the
+host's `gpus`, the most a target may ask for (with `gpu`; a host without GPUs
+leaves both out), and `platforms`: the host facts
+`cvm-measure kata-tdx` takes as its `--platform` file. The pod VM's size comes
+from the target: generate adds the overheads in the Kata host release's config
+to the target's, as Kata does (`ceil(overhead_vcpus + vcpus)` vCPUs, and
+`overhead_memory` plus the memory in MiB rounded up to even), and measures
+that.
 
 Adding an entry does not create a policy target. Targets come from the manifest;
 the table is consulted only for the machine types they name, and an unknown one
 fails generation.
 
 Adding a provider means a row here plus, for Trustee, confirming which verifier
-upstream routes that evidence to. The key cannot be inferred from the pair:
-`(azure, tdx)` would take `az-tdx-vtpm` rather than `tdx`, because a vTPM
-platform emits PCRs alongside the TD quote, which is a different claim shape
-rather than different values.
+upstream routes that evidence to, and naming its `tee` for it: an Azure TDX
+peer pod would be `aztdx`, taking `az-tdx-vtpm` rather than `tdx`, because a
+vTPM platform emits PCRs alongside the TD quote, which is a different claim
+shape rather than different values.
 
 No target says which attestation service it belongs to, deliberately. That
 choice lives in policy consumer configuration and nothing in the podspec

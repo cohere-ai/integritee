@@ -157,7 +157,7 @@ ${AZSNP_IMAGE_BLOCKS}
 # approved initdata.
 ${AZSNP_INITDATA_BLOCKS}
 
-##### Intel TDX (tdx): OCI B200 Kata pod VMs
+##### Intel TDX (tdx): bare-metal Kata pod VMs
 #
 # Every rule is guarded on the attester key (tdx), as the Azure section is.
 # Quote fields arrive as lowercase hex strings under quote.body. tcb_status
@@ -170,8 +170,7 @@ default tdx_executables_ok := false
 
 default tdx_initdata_ok := false
 
-# An up-to-date TCB, or one out of date for less than two years. OCI B200 hosts
-# report OutOfDate since 2025-08-13 until OCI ships new firmware.
+# An up-to-date TCB, or one out of date for less than two years.
 tdx_tcb_ok if {
 	tdx.tcb_status in {
 		"UpToDate",

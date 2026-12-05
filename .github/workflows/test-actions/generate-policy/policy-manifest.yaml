@@ -3,7 +3,8 @@ targets:
 - model: cmp-l
   provider: gcp
   machine_type: a3-highgpu-1g
-  podvm_image_tag: podvm-ubuntu-tdx-nvidia-release-v0-2-0-cohere-5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-tdx-nvidia-release-v0-2-0-cohere-5
   added: '2026-06-24'
   sources:
   - 8abd02c84e4764cb0e721a810588054f37bb6ca4
@@ -12,7 +13,8 @@ targets:
 - model: cmp-l
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
-  podvm_image_tag: podvm-ubuntu-tdx-nvidia-release-v0-2-0-cohere-5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-tdx-nvidia-release-v0-2-0-cohere-5
   added: '2026-08-26'
   sources:
   - 8abd02c84e4764cb0e721a810588054f37bb6ca4
@@ -21,10 +23,11 @@ targets:
 - model: cmp-l
   provider: oci
   machine_type: BM.GPU.B200.8
-  kata_guest_digest: sha256:faabca9c34ba660d494393561be7e8f04dd877b3a50fc67c2ae6d63cb5006c19
-  gpus: 2
-  vcpus: 50.5
-  ram_gib: 770.25
+  baremetal_spec:
+    kata_guest_digest: sha256:faabca9c34ba660d494393561be7e8f04dd877b3a50fc67c2ae6d63cb5006c19
+    gpus: 2
+    vcpus: 50.5
+    ram_gib: 770.25
   added: '2026-12-03'
   sources:
   - 8abd02c84e4764cb0e721a810588054f37bb6ca4

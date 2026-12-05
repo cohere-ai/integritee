@@ -471,22 +471,24 @@ def test_rendered_lines_stay_well_under_the_regorus_column_cap(tmp_path):
 @pytest.mark.parametrize(
     "machine, appraisable",
     [
-        ({"provider": "azure", "tee": "snp"}, True),
-        ({"provider": "gcp", "tee": "tdx"}, False),
-        ({"provider": "azure", "tee": "tdx"}, False),
-        ({"provider": "oci", "tee": "tdx"}, True),
+        ({"provider": "azure", "deployment": "peerpod", "tee": "azsnp"}, True),
+        ({"provider": "gcp", "deployment": "peerpod", "tee": "tdx"}, False),
+        ({"provider": "azure", "deployment": "peerpod", "tee": "aztdx"}, False),
+        ({"provider": "oci", "deployment": "baremetal", "tee": "tdx"}, True),
+        # Bare metal from any provider takes the same section.
+        ({"provider": "gcp", "deployment": "baremetal", "tee": "tdx"}, True),
     ],
 )
 def test_only_platforms_with_a_section_are_appraised(machine, appraisable):
     """Routing is by claim shape, so a pair is skipped until it has a section.
 
-    (azure, tdx) is the cautionary one: it takes az-tdx-vtpm rather than tdx,
-    because a vTPM platform emits PCRs alongside the TD quote, so the key
-    cannot be inferred from the platform pair.
+    An Azure TDX peer pod (aztdx) is the cautionary one: it takes az-tdx-vtpm
+    rather than tdx, because a vTPM platform emits PCRs alongside the TD quote,
+    which is why tee names the evidence shape rather than the TEE.
     """
     reason = trustee.TrusteeRenderer(
         output_dir=Path("/nonexistent"), policy_version=POLICY_VERSION,
-    ).cannot_appraise(machine["provider"], machine)
+    ).cannot_appraise(machine)
 
     assert (reason is None) is appraisable
 
@@ -744,8 +746,11 @@ def test_gpu_policy_denies_a_b200_outside_its_section(
 SIZE_2_GPUS = (2, 50.5, 770.25)
 
 
-def _oci_manifest(
-    tmp_path: Path, targets: list[tuple[str, bytes, tuple[int, float, float]]],
+def _baremetal_manifest(
+    tmp_path: Path,
+    targets: list[tuple[str, bytes, tuple[int, float, float]]],
+    machine_type: str = "BM.GPU.B200.8",
+    provider: str = "oci",
 ) -> Path:
     initdata_dir = tmp_path / "initdata"
     initdata_dir.mkdir(exist_ok=True)
@@ -755,12 +760,13 @@ def _oci_manifest(
         (initdata_dir / f"{digest}.toml").write_bytes(body)
         lines += [
             f"  - model: {model}",
-            "    provider: oci",
-            "    machine_type: BM.GPU.B200.8",
-            f"    kata_guest_digest: sha256:{'b' * 64}",
-            f"    gpus: {gpus}",
-            f"    vcpus: {vcpus}",
-            f"    ram_gib: {ram_gib}",
+            f"    provider: {provider}",
+            f"    machine_type: {machine_type}",
+            "    baremetal_spec:",
+            f"      kata_guest_digest: sha256:{'b' * 64}",
+            f"      gpus: {gpus}",
+            f"      vcpus: {vcpus}",
+            f"      ram_gib: {ram_gib}",
             f"    initdata_file: initdata/{digest}.toml",
             f"    initdata_sha384: {digest}",
             f"    sources: [{'b' * 40}]",
@@ -805,7 +811,7 @@ def test_renderer_measures_kata_targets_once_per_guest_and_vm_size(
 ):
     renderer, measured = kata_renderer
     initdata = [b'algorithm = "sha384"\nversion = "0.1.0"\n# %d\n' % i for i in range(4)]
-    manifest = _oci_manifest(tmp_path, [
+    manifest = _baremetal_manifest(tmp_path, [
         ("a", initdata[0], SIZE_2_GPUS),
         ("b", initdata[1], SIZE_2_GPUS),
         ("c", initdata[2], (8, 194.5, 3074.25)),
@@ -841,7 +847,7 @@ def test_renderer_refuses_initdata_whose_digest_is_not_mrconfigid(
     tmp_path, kata_renderer, capsys,
 ):
     renderer, _ = kata_renderer
-    manifest = _oci_manifest(
+    manifest = _baremetal_manifest(
         tmp_path, [("a", b'algorithm = "sha256"\n', SIZE_2_GPUS)],
     )
 
@@ -861,7 +867,7 @@ def test_renderer_refuses_more_gpus_than_the_host_has(
 ):
     renderer, measured = kata_renderer
     body = b'algorithm = "sha384"\nversion = "0.1.0"\n'
-    manifest = _oci_manifest(tmp_path, [("a", body, (16, 50.5, 770.25))])
+    manifest = _baremetal_manifest(tmp_path, [("a", body, (16, 50.5, 770.25))])
 
     with pytest.raises(SystemExit):
         generate.generate_policy(
@@ -872,4 +878,67 @@ def test_renderer_refuses_more_gpus_than_the_host_has(
         )
 
     assert "16 GPUs, but BM.GPU.B200.8 has 8" in capsys.readouterr().err
+    assert measured == []
+
+
+@pytest.mark.parametrize(
+    "host, b200_drivers",
+    [
+        # Another provider's bare-metal host is just another machine type.
+        ({"provider": "gcp", "gpu": "B200", "gpus": 8}, ['"620.70.06",']),
+        # A host without GPUs adds no driver.
+        ({"provider": "gcp"}, []),
+    ],
+)
+def test_renderer_appraises_baremetal_from_any_provider(
+    tmp_path, kata_renderer, monkeypatch, host, b200_drivers,
+):
+    renderer, measured = kata_renderer
+    machine_types = generate.load_machine_types()
+    baremetal = {
+        key: value for key, value in machine_types["BM.GPU.B200.8"].items()
+        if key not in ("gpu", "gpus")
+    }
+    machine_types["gcp-bm-host"] = {**baremetal, **host}
+    monkeypatch.setattr(generate, "load_machine_types", lambda: machine_types)
+    body = b'algorithm = "sha384"\nversion = "0.1.0"\n'
+    gpus = 2 if "gpu" in host else 0
+    manifest = _baremetal_manifest(
+        tmp_path, [("a", body, (gpus, 50.5, 770.25))],
+        machine_type="gcp-bm-host", provider="gcp",
+    )
+
+    generate.generate_policy(
+        manifest_file=manifest,
+        podvm_image="unused",
+        artifacts_dir=tmp_path / "artifacts",
+        renderers=[renderer],
+    )
+
+    assert measured == [(51, 789248, gpus)]
+    assert "gcp-bm-host with" in renderer.cpu_policy_file.read_text()
+    gpu_policy = renderer.gpu_policy_file.read_text()
+    assert [line.strip() for line in gpu_policy.splitlines()
+            if line.strip() == '"620.70.06",'] == b200_drivers
+
+
+def test_renderer_refuses_a_gpu_without_a_section(
+    tmp_path, kata_renderer, monkeypatch, capsys,
+):
+    renderer, measured = kata_renderer
+    machine_types = generate.load_machine_types()
+    machine_types["BM.GPU.B200.8"] = {**machine_types["BM.GPU.B200.8"], "gpu": "X1"}
+    monkeypatch.setattr(generate, "load_machine_types", lambda: machine_types)
+    body = b'algorithm = "sha384"\nversion = "0.1.0"\n'
+    manifest = _baremetal_manifest(tmp_path, [("a", body, SIZE_2_GPUS)])
+
+    with pytest.raises(SystemExit):
+        generate.generate_policy(
+            manifest_file=manifest,
+            podvm_image="unused",
+            artifacts_dir=tmp_path / "artifacts",
+            renderers=[renderer],
+        )
+
+    assert "no Trustee GPU section for X1" in capsys.readouterr().err
     assert measured == []

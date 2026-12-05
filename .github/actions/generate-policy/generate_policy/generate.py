@@ -93,7 +93,7 @@ def resolve_nvidia_driver_versions(
     """
     versions: dict[str, str] = {}
     for target in targets:
-        podvm_tag = target.get("podvm_image_tag")
+        podvm_tag = target.get("peerpod_spec", {}).get("podvm_image_tag")
         if not podvm_tag or podvm_tag in versions:
             continue
         meas_file = artifacts_dir / "uki" / podvm_tag / "measurements.json"
@@ -330,7 +330,7 @@ class Renderer(Protocol):
         run the renderer that would overwrite it.
         """
 
-    def cannot_appraise(self, provider: str, machine: dict) -> str | None:
+    def cannot_appraise(self, machine: dict) -> str | None:
         """Why this renderer cannot appraise the target, or None if it can.
 
         The reason names the service, since it reaches the log as the
@@ -462,9 +462,7 @@ def generate_policy(
     for renderer in renderers:
         selected: list[ResolvedTarget] = []
         for candidate in resolved:
-            reason = renderer.cannot_appraise(
-                candidate.target["provider"], candidate.machine
-            )
+            reason = renderer.cannot_appraise(candidate.machine)
             if reason:
                 print(f"::notice::Skipping {candidate.target['model']}: {reason}")
                 continue

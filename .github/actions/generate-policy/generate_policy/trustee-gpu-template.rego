@@ -210,7 +210,7 @@ firmware_mismatch_waived if {
 	record.runtimeValue == "a88ad47656c234338b2bc2055d04d61e07f08f2deecab303f2f7309fdeae239728d4ec1fa0279eb36c6ab782a289bdbd"
 }
 
-##### B200 (OCI Kata pod VMs)
+##### B200
 #
 # Remote NRAS reports the model as "GB100". Driver 620's RIMs resolve only
 # under claims 4.0, which Trustee requests for GPUs.
