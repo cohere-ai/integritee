@@ -85,7 +85,9 @@ Every release contains:
 - `policy-manifest.yaml` -- every workload the policies cover
 - `policy-manifest-bundle.tar.gz` -- the manifest plus its content-addressed initdata
 - `predicate.json` -- in-toto predicate: per-target measurements and baseline refs
-  (for bare-metal targets, the Kata host and guest releases and their digests),
+  (for bare-metal targets, `kata_host` and `kata_guest`, each release's tag and
+  digest, `kata_vm`, the VM's measured size, and `kata_tdx`, its registers per
+  host platform),
   `cvm_measure_version`, the `policy_id`, the `ita_rims` names, how many targets each policy covers,
   a `trustee_policies` block with each file's digest and the Azure platform
   reference values it accepts, the manifest commit, and the chain link

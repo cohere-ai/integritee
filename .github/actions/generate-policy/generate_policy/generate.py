@@ -238,25 +238,30 @@ class GenerationContext:
 
         kata = self.artifacts_dir / "kata"
         name = guest_digest.removeprefix("sha256:")
-        guest = fetch_kata_guest(guest_digest, kata / "guest" / name)
+        guest = fetch_kata_guest(guest_digest, kata / "guest")
         # TODO: read the Kata host release from the pod's runtime class, carried
         # on the target by derive, and only check it against the guest's
         # host_release here, rather than taking the host from the guest.
         tag = guest.info["host_release"]
         host = self._kata_hosts.get(tag)
         if host is None:
-            host = fetch_kata_host(tag, kata / "host" / tag)
+            host = fetch_kata_host(tag, kata / "host")
             self._kata_hosts[tag] = host
         print(f"  Kata guest: {guest.tag} on {host.tag}")
 
         # Absolute paths in the releases, under the extracted root.
         root = host.dir / "root"
         config = Path(host.info["config_path"])
+        # Each guest has its own directory under the host's guest root, named
+        # by its guest_id, and a plain file name for its drop-in.
+        guest_id = guest.info["guest_id"]
         install_dir = Path(guest.info["install_dir"])
-        if not install_dir.is_relative_to(host.info["guest_install_root"]):
+        if not re.fullmatch(r"[0-9a-f]{64}", guest_id) or (
+            install_dir != Path(host.info["guest_install_root"]) / guest_id
+        ):
             raise ValueError(
-                f"{guest.tag}: install_dir {install_dir} is outside the host's "
-                f"{host.info['guest_install_root']}"
+                f"{guest.tag}: install_dir {install_dir} is not its guest_id "
+                f"under the host's {host.info['guest_install_root']}"
             )
         if Path(guest.info["config_d"]) != config.parent / "config.d":
             raise ValueError(
@@ -268,6 +273,8 @@ class GenerationContext:
         # release may already have installed the same ones.
         installed = root / install_dir.relative_to("/")
         drop_in = guest.info["drop_in"]
+        if Path(drop_in).name != drop_in:
+            raise ValueError(f"{guest.tag}: drop_in {drop_in!r} is not a file name")
         files = [
             path for path in guest.dir.iterdir()
             if path.name not in (drop_in, "guest.json")
@@ -287,7 +294,10 @@ class GenerationContext:
             for path in files:
                 shutil.copy2(path, installed / path.name)
 
+        # Built afresh each run, so a rerun never measures a stale copy.
         config_dir = kata / "config" / name
+        if config_dir.exists():
+            shutil.rmtree(config_dir)
         shutil.copytree(
             root / config.parent.relative_to("/") / "config.d",
             config_dir / "config.d",

@@ -237,7 +237,7 @@ def render_cpu_policy(
             "::warning::Trustee CPU policy matched no targets; "
             "it admits nothing"
         )
-        policy = empty_policy_header("pod VM image") + policy
+        policy = empty_policy_header("pod VM image or Kata guest") + policy
 
     _write(output_path, policy)
     print(

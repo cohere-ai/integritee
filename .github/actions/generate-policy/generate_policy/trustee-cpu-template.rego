@@ -206,6 +206,8 @@ executables := 3 if {
 
 hardware := 2 if {
 	tdx
+	# Intel's collateral is in date, so tcb_status is current.
+	tdx.collateral_expiration_status == "0"
 	tdx_tcb_ok
 	tdx_seam_ok
 }

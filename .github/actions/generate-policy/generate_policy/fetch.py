@@ -25,10 +25,14 @@ VERSION_RE = re.compile(r"^v([1-9][0-9]*)$")
 KATA_REPO = "cohere-ai/kata-containers"
 KATA_GUEST_IMAGE = f"ghcr.io/{KATA_REPO}/kata-guest"
 KATA_HOST_IMAGE = f"ghcr.io/{KATA_REPO}/kata-host"
-KATA_HOST_WORKFLOW = f"{KATA_REPO}/.github/workflows/cohere-kata-host-release.yaml"
+# Each release's signer: its release workflow, run on a protected release tag.
 KATA_GUEST_SIGNER = (
     r"^https://github\.com/cohere-ai/kata-containers/\.github/workflows/"
     r"cohere-kata-guest-release\.yaml@refs/tags/(kata-guest-v[^/]+)$"
+)
+KATA_HOST_SIGNER = (
+    r"^https://github\.com/cohere-ai/kata-containers/\.github/workflows/"
+    r"cohere-kata-host-release\.yaml@refs/tags/(kata-host-v[^/]+)$"
 )
 
 
@@ -326,47 +330,52 @@ def _pull(ref: str, dest: Path) -> None:
     subprocess.run(["oras", "pull", ref, "-o", str(dest)], check=True)
 
 
-def fetch_kata_guest(digest: str, dest: Path) -> KataRelease:
-    """Pull a Kata guest release by digest, once its signer is verified.
-
-    The pod names only the digest, so the tag is read from the provenance,
-    which must come from the guest release workflow on a kata-guest-v* tag.
-    """
-    ref = f"{KATA_GUEST_IMAGE}@{digest}"
+def _signed_tag(ref: str, signer: str) -> str:
+    """Verify a Kata release's provenance, and return the tag it was signed on."""
     tags = {
-        re.fullmatch(
-            KATA_GUEST_SIGNER,
+        tag
+        for entry in _verify_attestation(ref, "--cert-identity-regex", signer)
+        for tag in re.findall(
+            signer,
             entry["verificationResult"]["signature"]["certificate"][
                 "subjectAlternativeName"
             ],
-        ).group(1)
-        for entry in _verify_attestation(
-            ref, "--cert-identity-regex", KATA_GUEST_SIGNER
         )
     }
     if len(tags) != 1:
         raise ValueError(f"{ref}: expected one release tag, got {sorted(tags)}")
+    return tags.pop()
+
+
+def fetch_kata_guest(digest: str, parent: Path) -> KataRelease:
+    """Pull a Kata guest release by digest into parent/<digest>, once its
+    signer is verified.
+
+    The pod names only the digest, so the tag is read from the provenance.
+    """
+    ref = f"{KATA_GUEST_IMAGE}@{digest}"
+    tag = _signed_tag(ref, KATA_GUEST_SIGNER)
+    dest = parent / digest.removeprefix("sha256:")
     if not dest.exists():
         work = dest.with_name(f".{dest.name}.tmp")
         _pull(ref, work)
         work.rename(dest)
     info = json.loads((dest / "guest.json").read_text())
-    return KataRelease(tags.pop(), digest, dest, info)
+    return KataRelease(tag, digest, dest, info)
 
 
-def fetch_kata_host(tag: str, dest: Path) -> KataRelease:
-    """Pull and extract a Kata host release by tag, once its provenance is
-    verified against that protected tag.
+def fetch_kata_host(tag: str, parent: Path) -> KataRelease:
+    """Pull and extract a Kata host release by tag into parent/<digest>, once
+    it is verified as signed on that tag.
 
-    dest holds host.json and the extracted tree under root/.
+    The directory holds host.json and the extracted tree under root/.
     """
     digest = fetch_oci_digest(f"{KATA_HOST_IMAGE}:{tag}")
     ref = f"{KATA_HOST_IMAGE}@{digest}"
-    _verify_attestation(
-        ref,
-        "--source-ref", f"refs/tags/{tag}",
-        "--signer-workflow", KATA_HOST_WORKFLOW,
-    )
+    signed = _signed_tag(ref, KATA_HOST_SIGNER)
+    if signed != tag:
+        raise ValueError(f"{ref}: signed on {signed}, not {tag}")
+    dest = parent / digest.removeprefix("sha256:")
     if not dest.exists():
         work = dest.with_name(f".{dest.name}.tmp")
         shutil.rmtree(work, ignore_errors=True)

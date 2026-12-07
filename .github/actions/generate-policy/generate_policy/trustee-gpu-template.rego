@@ -105,6 +105,13 @@ executables := 3 if {
 	opaque_data_ok
 }
 
+# Claims 4.0 also compare opaque data, such as minimum SVNs, against the
+# RIMs: null when every reference value is met. Earlier claims versions leave
+# the key out, as they do not compare it.
+opaque_data_ok if {
+	object.get(gpu, "x-nvidia-mismatch-opaque-data-records", null) == null
+}
+
 # NRAS compared the device's measurements against the driver and VBIOS
 # RIMs. Each RIM has to have been fetched, schema checked, signed by a
 # chain that is neither invalid nor revoked, matched to the running
@@ -166,8 +173,6 @@ accepted_h100_driver_versions := {
 ${H100_DRIVER_VERSIONS}
 }
 
-opaque_data_ok if h100
-
 # NRAS reports the upstream driver version, without the Ubuntu packaging
 # suffix that measurements.json records.
 driver_accepted if {
@@ -180,6 +185,7 @@ driver_accepted if {
 executables := 3 if {
 	rims_verified
 	firmware_mismatch_waived
+	opaque_data_ok
 }
 
 # NVIDIA's verifiers do not read these from the device: they emit both only
@@ -224,13 +230,6 @@ known_gpu if b200
 # One entry per distinct driver version across the manifest's Kata guests.
 accepted_b200_driver_versions := {
 ${B200_DRIVER_VERSIONS}
-}
-
-# Claims 4.0 also compare opaque data, such as minimum SVNs, against the
-# RIMs; null when every reference value is met.
-opaque_data_ok if {
-	b200
-	gpu["x-nvidia-mismatch-opaque-data-records"] == null
 }
 
 driver_accepted if {

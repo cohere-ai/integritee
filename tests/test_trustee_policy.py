@@ -361,6 +361,9 @@ def test_gpu_policy_waives_the_azure_firmware_mismatch(
         (lambda g: g["x-nvidia-mismatch-measurement-records"].append(
             dict(g["x-nvidia-mismatch-measurement-records"][0], index=10)),
          "executables"),
+        # Under claims 4.0, an opaque-data mismatch is not waived with it.
+        (lambda g: g.update({"x-nvidia-mismatch-opaque-data-records": [{}]}),
+         "executables"),
         (lambda g: g.update(dbgstat="enabled"), "configuration"),
         (lambda g: g.update(secboot=False), "configuration"),
     ],
@@ -382,7 +385,9 @@ def test_policies_matching_nothing_still_load_and_deny(
     opa,
     tmp_path,
     snp_claims,
+    tdx_claims,
     gpu_claims,
+    b200_claims,
     capsys,
 ):
     """A requested type always emits a file, even covering no targets.
@@ -401,12 +406,14 @@ def test_policies_matching_nothing_still_load_and_deny(
         )
         assert check.returncode == 0, check.stderr
 
-    appraised = _appraise(opa, cpu, snp_claims, tmp_path)
     # hardware speaks only to the part and its TCB, which are still genuine;
     # the two dimensions the manifest populates are what must deny.
-    assert appraised["executables"] == 33
-    assert appraised["configuration"] == 36
-    assert _appraise(opa, gpu, gpu_claims, tmp_path)["configuration"] == 36
+    for claims in (snp_claims, tdx_claims):
+        appraised = _appraise(opa, cpu, claims, tmp_path)
+        assert appraised["executables"] == 33
+        assert appraised["configuration"] == 36
+    for claims in (gpu_claims, b200_claims):
+        assert _appraise(opa, gpu, claims, tmp_path)["configuration"] == 36
 
     # An inert policy nobody notices is how a useless artifact ships.
     assert capsys.readouterr().out.count("::warning::") == 2
@@ -456,12 +463,25 @@ def test_rendered_lines_stay_well_under_the_regorus_column_cap(tmp_path):
     emitted one element per line and this is what holds that.
     """
     pcrs = {name: "a" * 64 for name in ("pcr4", "pcr5", "pcr8", "pcr9", "pcr11")}
-    policy = _cpu_policy(
-        tmp_path,
-        [(f"podvm-image-tag-number-{index}", pcrs) for index in range(40)],
-        [(f"model-{index}", "b" * 64) for index in range(40)],
+    registers = {name: "c" * 96 for name in trustee.TDX_REGISTERS}
+    policy = tmp_path / trustee.CPU_POLICY_FILE
+    trustee.render_cpu_policy(
+        [trustee.generate_image_block(f"podvm-image-tag-number-{index}", pcrs)
+         for index in range(40)],
+        [trustee.generate_initdata_block(f"model-{index}", "model", "b" * 64)
+         for index in range(40)],
+        POLICY_VERSION,
+        policy,
+        [trustee.generate_tdx_executables_block(f"guest {index}", registers)
+         for index in range(40)],
+        [trustee.generate_tdx_initdata_block(f"model-{index}", "d" * 96)
+         for index in range(40)],
     )
-    gpu = _gpu_policy(tmp_path, [f"580.159.{index:02d}" for index in range(40)])
+    gpu = tmp_path / trustee.GPU_POLICY_FILE
+    trustee.render_gpu_policy(
+        [f"580.159.{index:02d}" for index in range(40)], POLICY_VERSION, gpu,
+        [f"620.70.{index:02d}" for index in range(40)],
+    )
 
     for path in (policy, gpu):
         longest = max(len(line) for line in path.read_text().splitlines())
@@ -652,6 +672,8 @@ def _body(**fields):
         # The DEBUG bit, bit 0 of the little-endian TD attributes.
         (_body(td_attributes="0100001000000000"), "configuration"),
         (_body(mr_owner="1" * 96), "configuration"),
+        (lambda claims: claims["tdx"].update(collateral_expiration_status="1"),
+         "hardware"),
         (lambda claims: claims["tdx"].update(tcb_status="Revoked"), "hardware"),
         (lambda claims: claims["tdx"].update(
             tcb_status="OutOfDate", tcb_date=_months_ago(25)), "hardware"),
@@ -693,20 +715,8 @@ def test_tdx_registers_from_two_blocks_cannot_be_combined(
 
 
 @pytest.fixture
-def b200_claims(gpu_claims) -> dict:
-    """The H100 fixture as a B200 reports it under NRAS claims 4.0.
-
-    Derived rather than captured, until a live B200 token replaces it.
-    """
-    gpu = gpu_claims["nvidia"]
-    gpu.update({
-        "hwmodel": "GB100",
-        "x-nvidia-gpu-claims-version": "4.0",
-        "x-nvidia-gpu-driver-version": "620.70.06",
-        "x-nvidia-attester-claims": {},
-        "x-nvidia-mismatch-opaque-data-records": None,
-    })
-    return gpu_claims
+def b200_claims() -> dict:
+    return _claims("nvidia-nras-b200-claims.json")
 
 
 def test_gpu_policy_affirms_a_b200(opa, tmp_path, b200_claims):

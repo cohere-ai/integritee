@@ -1518,6 +1518,7 @@ def test_kata_guest_tag_comes_from_its_signer(tmp_path, monkeypatch):
     guest = fetch.fetch_kata_guest("sha256:" + "a" * 64, tmp_path / "guest")
 
     assert guest.tag == "kata-guest-v4.4.0-cohere.1"
+    assert guest.dir == tmp_path / "guest" / ("a" * 64)
     assert guest.info == {"host_release": "kata-host-v1"}
     gh = calls[0]
     assert gh[gh.index("--cert-identity-regex") + 1] == fetch.KATA_GUEST_SIGNER
@@ -1526,6 +1527,52 @@ def test_kata_guest_tag_comes_from_its_signer(tmp_path, monkeypatch):
     assert not re.fullmatch(
         fetch.KATA_GUEST_SIGNER, GUEST_SIGNER.replace("tags/kata-guest-v", "heads/v")
     )
+
+
+HOST_SIGNER = (
+    "https://github.com/cohere-ai/kata-containers/.github/workflows/"
+    "cohere-kata-host-release.yaml@refs/tags/"
+)
+
+
+@pytest.mark.parametrize(
+    "signed_on, error",
+    [
+        ("kata-host-v1", None),
+        ("kata-host-v2", "signed on kata-host-v2, not kata-host-v1"),
+        # Not a release tag, so the signer's identity does not match at all.
+        ("v1", "expected one release tag"),
+    ],
+)
+def test_kata_host_must_be_signed_on_the_tag_it_is_named_by(
+    tmp_path, monkeypatch, signed_on, error,
+):
+    """A guest names its host by tag, and the host is kept by digest."""
+    digest = "sha256:" + "c" * 64
+
+    def run(command, **kwargs):
+        if command[:2] == ["oras", "resolve"]:
+            return subprocess.CompletedProcess(command, 0, digest + "\n", "")
+        if command[0] == "gh":
+            stdout = json.dumps([{"verificationResult": {"signature": {
+                "certificate": {"subjectAlternativeName": HOST_SIGNER + signed_on},
+            }}}])
+            return subprocess.CompletedProcess(command, 0, stdout, "")
+        if command[:2] == ["oras", "pull"]:
+            out = Path(command[command.index("-o") + 1])
+            out.mkdir(parents=True)
+            (out / "host.json").write_text('{"host_release": "kata-host-v1"}')
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(fetch.subprocess, "run", run)
+
+    if error:
+        with pytest.raises(ValueError, match=error):
+            fetch.fetch_kata_host("kata-host-v1", tmp_path / "host")
+        return
+    host = fetch.fetch_kata_host("kata-host-v1", tmp_path / "host")
+    assert (host.tag, host.digest) == ("kata-host-v1", digest)
+    assert host.dir == tmp_path / "host" / ("c" * 64)
 
 
 CONFIG = "/opt/kata/share/defaults/kata-containers/runtimes/rt/configuration-rt.toml"
@@ -1549,9 +1596,11 @@ def _kata_guest(tmp_path: Path, name: str, **info) -> KataRelease:
     guest_dir.mkdir()
     for file in ("vmlinuz", "60-guest.toml", "guest.json"):
         (guest_dir / file).write_text(name)
+    guest_id = info.pop("guest_id", hashlib.sha256(name.encode()).hexdigest())
     return KataRelease(f"kata-guest-{name}", f"sha256:{name}", guest_dir, {
         "host_release": "kata-host-v1",
-        "install_dir": f"{GUESTS}/{name}",
+        "guest_id": guest_id,
+        "install_dir": f"{GUESTS}/{guest_id}",
         "config_d": str(Path(CONFIG).parent / "config.d"),
         "drop_in": "60-guest.toml",
         **info,
@@ -1585,8 +1634,12 @@ def test_kata_guests_share_their_host_without_mixing(tmp_path, monkeypatch):
 
     assert hosts_fetched == ["kata-host-v1"]
     assert trees[0] is trees[2]
-    for tree, name in zip(trees, ("g1", "g2")):
-        installed = tree.kata_dir / "share" / "kata-containers" / "guests" / name
+    for tree, guest in zip(trees, (first, second)):
+        name = guest.dir.name
+        installed = (
+            tree.kata_dir / "share" / "kata-containers" / "guests"
+            / guest.info["guest_id"]
+        )
         assert sorted(p.name for p in installed.iterdir()) == ["vmlinuz"]
         assert tree.kata_config.name == "configuration-rt.toml"
         config_d = tree.kata_config.parent / "config.d"
@@ -1599,7 +1652,11 @@ def test_kata_guests_share_their_host_without_mixing(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     "info, message",
     [
-        ({"install_dir": "/opt/kata/elsewhere/g1"}, "outside the host's"),
+        ({"install_dir": "/opt/kata/elsewhere/g1"}, "is not its guest_id"),
+        # Lexically under the guest root, but resolving outside it.
+        ({"install_dir": f"{GUESTS}/../../../etc"}, "is not its guest_id"),
+        ({"guest_id": "..", "install_dir": f"{GUESTS}/.."}, "is not its guest_id"),
+        ({"drop_in": "../60-guest.toml"}, "is not a file name"),
         ({"config_d": "/opt/kata/other/config.d"}, "config.d"),
     ],
 )
@@ -1618,7 +1675,7 @@ def test_guests_sharing_an_install_dir_must_be_identical(
     """install_dir is named by a hash of the guest's files, so two releases of
     the same files share it, but different files there are refused."""
     first = _kata_guest(tmp_path, "g1")
-    second = _kata_guest(tmp_path, "g2", install_dir=first.info["install_dir"])
+    second = _kata_guest(tmp_path, "g2", guest_id=first.info["guest_id"])
     if same_files:
         (second.dir / "vmlinuz").write_text("g1")
     context, _ = _context(tmp_path, monkeypatch, [first, second])
