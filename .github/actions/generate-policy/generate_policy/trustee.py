@@ -80,18 +80,18 @@ IMAGE_PCRS = {
     "pcr9": "pcr09",
     "pcr11": "pcr11",
 }
-INITDATA_PCR = "pcr8"
+AZSNP_INITDATA_PCR = "pcr8"
 
 POLICY_VERSION_PLACEHOLDER = "${POLICY_VERSION_EXTENSION}"
 
-IMAGE_PLACEHOLDER = "${AZSNP_IMAGE_BLOCKS}"
-INITDATA_PLACEHOLDER = "${AZSNP_INITDATA_BLOCKS}"
+AZSNP_IMAGE_PLACEHOLDER = "${AZSNP_IMAGE_BLOCKS}"
+AZSNP_INITDATA_PLACEHOLDER = "${AZSNP_INITDATA_BLOCKS}"
 TDX_EXECUTABLES_PLACEHOLDER = "${TDX_EXECUTABLES_BLOCKS}"
 TDX_INITDATA_PLACEHOLDER = "${TDX_INITDATA_BLOCKS}"
 CPU_PLACEHOLDERS = (
     POLICY_VERSION_PLACEHOLDER,
-    IMAGE_PLACEHOLDER,
-    INITDATA_PLACEHOLDER,
+    AZSNP_IMAGE_PLACEHOLDER,
+    AZSNP_INITDATA_PLACEHOLDER,
     TDX_EXECUTABLES_PLACEHOLDER,
     TDX_INITDATA_PLACEHOLDER,
 )
@@ -163,7 +163,7 @@ def generate_driver_versions_block(versions: list[str]) -> str:
     return "\n".join(f"\t{json.dumps(version)}," for version in versions)
 
 
-def generate_image_block(podvm_tag: str, pcrs: dict) -> str:
+def generate_azsnp_image_block(podvm_tag: str, pcrs: dict) -> str:
     """Emit one image's four registers as a single conjunctive rule.
 
     Fused rather than split per register because all four are measured from
@@ -180,8 +180,8 @@ def generate_image_block(podvm_tag: str, pcrs: dict) -> str:
     return "\n".join(lines)
 
 
-def generate_initdata_block(model: str, initdata_label: str, pcr8: str) -> str:
-    pcr8 = validate_pcr_hex(INITDATA_PCR, pcr8)
+def generate_azsnp_initdata_block(model: str, initdata_label: str, pcr8: str) -> str:
+    pcr8 = validate_pcr_hex(AZSNP_INITDATA_PCR, pcr8)
     return "\n".join([
         f"# Model: {model} (Initdata: {initdata_label})",
         "azsnp_initdata_ok if {",
@@ -216,8 +216,8 @@ def generate_tdx_initdata_block(model: str, digest: str) -> str:
 
 
 def render_cpu_policy(
-    image_blocks: list[str],
-    initdata_blocks: list[str],
+    azsnp_image_blocks: list[str],
+    azsnp_initdata_blocks: list[str],
     policy_version: str | None,
     output_path: Path,
     tdx_executables_blocks: Sequence[str] = (),
@@ -227,13 +227,13 @@ def render_cpu_policy(
     policy = _substitute(CPU_TEMPLATE, CPU_PLACEHOLDERS, {
         POLICY_VERSION_PLACEHOLDER:
             generate_policy_version_extension(policy_version),
-        IMAGE_PLACEHOLDER: "\n\n".join(image_blocks),
-        INITDATA_PLACEHOLDER: "\n\n".join(initdata_blocks),
+        AZSNP_IMAGE_PLACEHOLDER: "\n\n".join(azsnp_image_blocks),
+        AZSNP_INITDATA_PLACEHOLDER: "\n\n".join(azsnp_initdata_blocks),
         TDX_EXECUTABLES_PLACEHOLDER: "\n\n".join(tdx_executables_blocks),
         TDX_INITDATA_PLACEHOLDER: "\n\n".join(tdx_initdata_blocks),
     })
 
-    if not image_blocks and not tdx_executables_blocks:
+    if not azsnp_image_blocks and not tdx_executables_blocks:
         print(
             "::warning::Trustee CPU policy matched no targets; "
             "it admits nothing"
@@ -242,9 +242,9 @@ def render_cpu_policy(
 
     _write(output_path, policy)
     print(
-        f"Generated Trustee CPU policy with {len(image_blocks)} Azure image "
+        f"Generated Trustee CPU policy with {len(azsnp_image_blocks)} Azure image "
         f"block(s), {len(tdx_executables_blocks)} TDX executables block(s) "
-        f"and {len(initdata_blocks) + len(tdx_initdata_blocks)} initdata "
+        f"and {len(azsnp_initdata_blocks) + len(tdx_initdata_blocks)} initdata "
         f"block(s) -> {output_path}"
     )
 
@@ -351,9 +351,9 @@ class TrusteeRenderer:
         targets: list[ResolvedTarget],
         context: GenerationContext,
     ) -> RenderResult:
-        image_blocks: list[str] = []
-        initdata_blocks: list[str] = []
-        seen_images: set[str] = set()
+        azsnp_image_blocks: list[str] = []
+        azsnp_initdata_blocks: list[str] = []
+        seen_azsnp_images: set[str] = set()
         seen_initdata: set[str] = set()
         predicate_targets: dict[int, dict] = {}
 
@@ -409,7 +409,7 @@ class TrusteeRenderer:
             if attester != AZSNP:
                 raise ValueError(f"no block builder for attester {attester}")
 
-            pcrs, entry = self._measure_target(resolved, context)
+            pcrs, entry = self._measure_azsnp_target(resolved, context)
             predicate_targets[resolved.index] = entry
             if gpu is not None:
                 driver_versions[gpu].update(resolve_nvidia_driver_versions(
@@ -417,22 +417,22 @@ class TrusteeRenderer:
                 ))
 
             podvm_tag = resolved.target["peerpod_spec"]["podvm_image_tag"]
-            if podvm_tag not in seen_images:
-                seen_images.add(podvm_tag)
-                image_blocks.append(generate_image_block(podvm_tag, pcrs))
+            if podvm_tag not in seen_azsnp_images:
+                seen_azsnp_images.add(podvm_tag)
+                azsnp_image_blocks.append(generate_azsnp_image_block(podvm_tag, pcrs))
 
-            pcr8 = pcrs.get(INITDATA_PCR)
+            pcr8 = pcrs.get(AZSNP_INITDATA_PCR)
             if pcr8 not in seen_initdata:
                 seen_initdata.add(pcr8)
-                initdata_blocks.append(generate_initdata_block(
+                azsnp_initdata_blocks.append(generate_azsnp_initdata_block(
                     resolved.target["model"],
                     resolved.target.get("initdata_sha384", "unknown")[:12],
                     pcr8,
                 ))
 
         render_cpu_policy(
-            image_blocks,
-            initdata_blocks,
+            azsnp_image_blocks,
+            azsnp_initdata_blocks,
             self.policy_version,
             self.cpu_policy_file,
             tdx_executables_blocks,
@@ -579,7 +579,7 @@ class TrusteeRenderer:
         )
         # Every other target's PCR 8 comes from compute_initdata_pcr8 alone,
         # so it has to agree with cvm-measure on the one target measured.
-        if computed.get(INITDATA_PCR) != pcr8:
+        if computed.get(AZSNP_INITDATA_PCR) != pcr8:
             raise ValueError(
                 f"{podvm_tag}: cvm-measure PCR 8 disagrees with the initdata "
                 "extend computed for it"
@@ -587,12 +587,12 @@ class TrusteeRenderer:
         image_pcrs = {
             name: value
             for name, value in computed.items()
-            if name != INITDATA_PCR
+            if name != AZSNP_INITDATA_PCR
         }
         self._image_pcrs[podvm_tag] = image_pcrs
         return image_pcrs
 
-    def _measure_target(
+    def _measure_azsnp_target(
         self,
         resolved: ResolvedTarget,
         context: GenerationContext,
@@ -617,7 +617,7 @@ class TrusteeRenderer:
         pcr8 = compute_initdata_pcr8(initdata)
         pcrs = {
             **self._get_image_pcrs(podvm_tag, podvm, initdata, pcr8, output_dir),
-            INITDATA_PCR: pcr8,
+            AZSNP_INITDATA_PCR: pcr8,
         }
         output_dir.mkdir(parents=True, exist_ok=True)
         (output_dir / "initdata.toml").write_bytes(initdata)

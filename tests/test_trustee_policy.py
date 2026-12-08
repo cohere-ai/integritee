@@ -69,9 +69,9 @@ def _cpu_policy(
 ) -> Path:
     path = tmp_path / trustee.CPU_POLICY_FILE
     trustee.render_cpu_policy(
-        [trustee.generate_image_block(tag, pcrs) for tag, pcrs in images],
+        [trustee.generate_azsnp_image_block(tag, pcrs) for tag, pcrs in images],
         [
-            trustee.generate_initdata_block(model, model[:12], pcr8)
+            trustee.generate_azsnp_initdata_block(model, model[:12], pcr8)
             for model, pcr8 in initdata
         ],
         policy_version,
@@ -466,9 +466,9 @@ def test_rendered_lines_stay_well_under_the_regorus_column_cap(tmp_path):
     registers = {name: "c" * 96 for name in trustee.TDX_REGISTERS}
     policy = tmp_path / trustee.CPU_POLICY_FILE
     trustee.render_cpu_policy(
-        [trustee.generate_image_block(f"podvm-image-tag-number-{index}", pcrs)
+        [trustee.generate_azsnp_image_block(f"podvm-image-tag-number-{index}", pcrs)
          for index in range(40)],
-        [trustee.generate_initdata_block(f"model-{index}", "model", "b" * 64)
+        [trustee.generate_azsnp_initdata_block(f"model-{index}", "model", "b" * 64)
          for index in range(40)],
         POLICY_VERSION,
         policy,
