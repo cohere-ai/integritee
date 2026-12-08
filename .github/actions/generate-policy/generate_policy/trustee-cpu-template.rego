@@ -170,7 +170,8 @@ default tdx_executables_ok := false
 
 default tdx_initdata_ok := false
 
-# An up-to-date TCB, or one out of date for less than two years.
+# An up-to-date TCB, or one out of date for less than two years. The window
+# narrows to six months once our fleet's firmware is upgraded.
 tdx_tcb_ok if {
 	tdx.tcb_status in {
 		"UpToDate",
@@ -218,8 +219,8 @@ configuration := 2 if {
 	tdx_initdata_ok
 }
 
-# One block per (Kata guest, machine type, platform variant), asserting the
-# boot registers together.
+# One block per (Kata guest, machine type, VM size, platform variant),
+# asserting the boot registers together.
 #
 #   MRTD    OVMF.
 #   RTMR0   OVMF's configuration and the TD's hardware as QEMU lays it out:

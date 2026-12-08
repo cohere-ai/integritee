@@ -806,8 +806,11 @@ def kata_renderer(tmp_path, monkeypatch, tdx_claims):
     measured = []
 
     def fake_measure(**kwargs):
-        measured.append((kwargs["vcpus"], kwargs["memory_mib"], kwargs["gpus"]))
-        return {**_tdx_registers(tdx_claims), "mrconfigid": "0" * 96}
+        size = (kwargs["vcpus"], kwargs["ram_mib"], kwargs["gpus"])
+        measured.append(size)
+        # RTMR0 depends on the VM's size, as it does on a real TD.
+        rtmr0 = hashlib.sha384(repr(size).encode()).hexdigest()
+        return {**_tdx_registers(tdx_claims), "rtmr0": rtmr0, "mrconfigid": "0" * 96}
 
     monkeypatch.setattr(trustee, "compute_kata_tdx_measurements", fake_measure)
     renderer = trustee.TrusteeRenderer(
@@ -850,7 +853,7 @@ def test_renderer_measures_kata_targets_once_per_guest_and_vm_size(
     assert entry["kata_host"] == {"release": "kata-host-v1", "digest": "sha256:h"}
     assert set(entry["kata_tdx"]) == {"oci-bm-gpu-b200-emr-c06f2"}
     assert entry["initdata_hash"] == hashlib.sha384(initdata[0]).hexdigest()
-    assert entry["kata_vm"] == {"gpus": 2, "vcpus": 51, "memory_mib": 789248}
+    assert entry["kata_vm"] == {"gpus": 2, "vcpus": 51, "ram_mib": 789248}
 
 
 def test_renderer_refuses_initdata_whose_digest_is_not_mrconfigid(
@@ -870,25 +873,6 @@ def test_renderer_refuses_initdata_whose_digest_is_not_mrconfigid(
         )
 
     assert "MRCONFIGID is not its SHA-384" in capsys.readouterr().err
-
-
-def test_renderer_refuses_more_gpus_than_the_host_has(
-    tmp_path, kata_renderer, capsys,
-):
-    renderer, measured = kata_renderer
-    body = b'algorithm = "sha384"\nversion = "0.1.0"\n'
-    manifest = _baremetal_manifest(tmp_path, [("a", body, (16, 50.5, 770.25))])
-
-    with pytest.raises(SystemExit):
-        generate.generate_policy(
-            manifest_file=manifest,
-            podvm_image="unused",
-            artifacts_dir=tmp_path / "artifacts",
-            renderers=[renderer],
-        )
-
-    assert "16 GPUs, but BM.GPU.B200.8 has 8" in capsys.readouterr().err
-    assert measured == []
 
 
 @pytest.mark.parametrize(

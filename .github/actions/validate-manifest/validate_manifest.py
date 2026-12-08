@@ -23,6 +23,7 @@ from generate_policy.manifest_contract import (  # noqa: E402
     schema_version,
     target_content_hash,
     target_provider,
+    target_spec,
 )
 
 
@@ -70,6 +71,11 @@ def validate_target(
         return None, errors
 
     if provider is None:
+        return None, errors
+    try:
+        target_spec(target, machine_types[target["machine_type"]])
+    except ValueError as error:
+        errors.append(f"{label} {error}")
         return None, errors
     normalized = {**target, "provider": provider}
     return target_content_hash(normalized), errors

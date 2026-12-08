@@ -155,12 +155,16 @@ which one derive writes:
 - `baremetal_spec`: a bare-metal Kata pod (runtime class
   `kata-qemu-nvidia-gpu-tdx-runtime-rs`) names its Kata guest release in
   `kata_guest_digest`, the `kata-guest` OCI manifest digest from the pod's
-  `io.katacontainers.config.hypervisor.guest` annotation. Kata sizes the pod VM
+  `io.katacontainers.config.hypervisor.guest_digest` annotation. Kata sizes the pod VM
   from the pod's limits, so the spec also records the app containers' summed
   limits: `gpus`, from its `cohere.com/cc-gpu-<N>` partitions of N GPUs (0 if
   none), and its CPU and memory as `vcpus` and `ram_gib`. CPU and memory limits
-  are required. A bare-metal chart do not indicate machine types so assumed to
-  be the baremetal machine type listed in this repo.
+  are required. From Kubernetes 1.38, kubelet sizes the sandbox only if every
+  container, init containers included, sets both limits, so the confidential
+  charts and derive must change before our clusters upgrade (see the TODO in
+  `derive.py`). A bare-metal chart names no host, so derive writes one target per
+  bare-metal machine type with GPUs enough for the pod, under that machine
+  type's provider.
 
 Readers upgrade a v0 or v1 manifest on load, moving `podvm_image_tag` into
 `peerpod_spec`; target hashes don't change. `validate-manifest` accepts only

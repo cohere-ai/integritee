@@ -107,7 +107,8 @@ executables := 3 if {
 
 # Claims 4.0 also compare opaque data, such as minimum SVNs, against the
 # RIMs: null when every reference value is met. Earlier claims versions leave
-# the key out, as they do not compare it.
+# the key out, as they do not compare it. Accepting a missing key is safe:
+# NRAS's overall result above already covers the opaque-data comparison.
 opaque_data_ok if {
 	object.get(gpu, "x-nvidia-mismatch-opaque-data-records", null) == null
 }

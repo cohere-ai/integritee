@@ -19,6 +19,7 @@ import hashlib
 import json
 import re
 import tomllib
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -219,8 +220,8 @@ def render_cpu_policy(
     initdata_blocks: list[str],
     policy_version: str | None,
     output_path: Path,
-    tdx_executables_blocks: list[str] = (),
-    tdx_initdata_blocks: list[str] = (),
+    tdx_executables_blocks: Sequence[str] = (),
+    tdx_initdata_blocks: Sequence[str] = (),
 ) -> None:
     """Render the CPU policy, which is mandatory for every appraised peer."""
     policy = _substitute(CPU_TEMPLATE, CPU_PLACEHOLDERS, {
@@ -252,7 +253,7 @@ def render_gpu_policy(
     h100_driver_versions: list[str],
     policy_version: str | None,
     output_path: Path,
-    b200_driver_versions: list[str] = (),
+    b200_driver_versions: Sequence[str] = (),
 ) -> None:
     """Render the GPU policy, which is consulted per TEE class.
 
@@ -320,8 +321,8 @@ class TrusteeRenderer:
     _image_pcrs: dict[str, dict] = field(
         default_factory=dict, init=False, repr=False
     )
-    # Per-run cache of Kata TDX registers by (guest digest, machine type,
-    # platform variant), which are all that determine them.
+    # Per-run cache of Kata TDX registers by (guest digest, machine type, VM
+    # size, platform variant), which are all that determine them.
     _kata_registers: dict[tuple, dict] = field(
         default_factory=dict, init=False, repr=False
     )
@@ -381,12 +382,9 @@ class TrusteeRenderer:
                         guest.info["nvidia_driver_version"]
                     ))
                 vm = entry["kata_vm"]
-                shape = (vm["gpus"], vm["vcpus"], vm["memory_mib"])
                 for variant, registers in variants.items():
-                    key = (
-                        guest.digest, resolved.target["machine_type"], shape,
-                        variant,
-                    )
+                    # Targets that boot the same registers share a block.
+                    key = tuple(registers.values())
                     if key not in seen_tdx:
                         seen_tdx.add(key)
                         tdx_executables_blocks.append(
@@ -394,8 +392,8 @@ class TrusteeRenderer:
                                 f"Kata guest {guest.tag} on "
                                 f"{guest.info['host_release']}, "
                                 f"{resolved.target['machine_type']} with "
-                                f"{shape[0]} GPUs, {shape[1]} vCPUs and "
-                                f"{shape[2]} MiB on {variant}",
+                                f"{vm['gpus']} GPUs, {vm['vcpus']} vCPUs and "
+                                f"{vm['ram_mib']} MiB on {variant}",
                                 registers,
                             )
                         )
@@ -488,13 +486,8 @@ class TrusteeRenderer:
             )
         spec = target["baremetal_spec"]
         gpus = spec["gpus"]
-        if gpus > machine.get("gpus", 0):
-            raise ValueError(
-                f"{target['model']}: {gpus} GPUs, but {target['machine_type']} "
-                f"has {machine.get('gpus', 0)}"
-            )
         tree = context.get_kata_tree(spec["kata_guest_digest"])
-        vcpus, memory_mib = kata_vm_size(
+        vcpus, ram_mib = kata_vm_size(
             tree.kata_config, spec["vcpus"], spec["ram_gib"],
         )
 
@@ -502,7 +495,7 @@ class TrusteeRenderer:
         for platform in machine["platforms"]:
             key = (
                 tree.guest.digest, target["machine_type"], gpus, vcpus,
-                memory_mib, platform["name"],
+                ram_mib, platform["name"],
             )
             registers = self._kata_registers.get(key)
             if registers is None:
@@ -515,7 +508,7 @@ class TrusteeRenderer:
                     kata_dir=tree.kata_dir,
                     platform_file=platform_file,
                     vcpus=vcpus,
-                    memory_mib=memory_mib,
+                    ram_mib=ram_mib,
                     gpus=gpus,
                     output_dir=kata / "measurements" / "-".join(
                         [
@@ -532,14 +525,14 @@ class TrusteeRenderer:
             else:
                 print(
                     f"  Reusing Kata TDX registers for {key[1]} with {gpus} "
-                    f"GPUs, {vcpus} vCPUs and {memory_mib} MiB on {key[5]}"
+                    f"GPUs, {vcpus} vCPUs and {ram_mib} MiB on {key[5]}"
                 )
             variants[platform["name"]] = registers
 
         return variants, {
             **target,
             **machine,
-            "kata_vm": {"gpus": gpus, "vcpus": vcpus, "memory_mib": memory_mib},
+            "kata_vm": {"gpus": gpus, "vcpus": vcpus, "ram_mib": ram_mib},
             "kata_host": {
                 "release": tree.host.tag, "digest": tree.host.digest,
             },

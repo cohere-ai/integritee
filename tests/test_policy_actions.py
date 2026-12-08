@@ -85,7 +85,7 @@ def rendered_cc_model(
                 "io.katacontainers.config.hypervisor.cc_init_data"
             ] = initdata
         if guest is not None:
-            annotations["io.katacontainers.config.hypervisor.guest"] = guest
+            annotations["io.katacontainers.config.hypervisor.guest_digest"] = guest
         template_spec = {}
         for key, containers in (
             ("containers", limits), ("initContainers", init_limits),
@@ -403,7 +403,7 @@ def test_derive_baremetal_target_from_pod_limits_and_guest_digest(
 @pytest.mark.parametrize(
     ("kwargs", "message"),
     [
-        ({"guest": None}, "hypervisor.guest"),
+        ({"guest": None}, "hypervisor.guest_digest"),
         ({"guest": "b" * 64}, "is not sha256:<64 hex>"),
         ({"guest": "sha256:" + "B" * 64}, "is not sha256:<64 hex>"),
         ({"limits": ({**OCI_LIMITS, "cohere.com/cc-gpu-2": "1.5"},)},
@@ -415,7 +415,6 @@ def test_derive_baremetal_target_from_pod_limits_and_guest_digest(
          "need CPU and memory limits"),
         ({"limits": ({"cohere.com/cc-gpu-2": 1, "cpu": "1"},)},
          "need CPU and memory limits"),
-        ({"provider": "aws"}, "unsupported field"),
         ({"limits": ({**OCI_LIMITS, "cpu": "1.2.3"},)}, "invalid cpu limit"),
         ({"limits": ({**OCI_LIMITS, "memory": "1GB"},)}, "invalid memory limit"),
         ({"init_limits": ({"memory": "1Gi"},)}, "init container"),
@@ -457,27 +456,36 @@ def test_derive_reads_baremetal_pod_size_from_limits(limits, size):
         "cmp-l-oci-cc",
         rendered_oci_model("cmp-l-oci-cc", limits=(limits,)),
         derive.load_machine_types(),
-    )["baremetal_spec"]
+    )["targets"][0]["baremetal_spec"]
 
     assert (spec["gpus"], spec["vcpus"], spec["ram_gib"]) == size
 
 
-@pytest.mark.parametrize("count", [0, 2])
-def test_derive_needs_exactly_one_baremetal_machine_type(count):
+def test_derive_writes_a_target_per_baremetal_machine_type_it_fits():
+    """A bare-metal chart names no host, so every host with GPUs enough gets a
+    target, under the host's provider."""
     derive = load_action(
-        f"derive_manifest_baremetal_hosts_{count}",
+        "derive_manifest_baremetal_hosts",
         ".github/actions/derive-manifest/derive.py",
     )
-    machine_types = {
-        name: machine for name, machine in derive.load_machine_types().items()
-        if machine["deployment"] != "baremetal"
-    }
-    host = derive.load_machine_types()["BM.GPU.B200.8"]
-    machine_types.update({f"BM.{i}": host for i in range(count)})
+    machine_types = derive.load_machine_types()
+    host = machine_types["BM.GPU.B200.8"]
+    machine_types["gcp-bm"] = {**host, "provider": "gcp"}
+    machine_types["one-gpu-bm"] = {**host, "gpus": 1}
+    model = rendered_oci_model(
+        "cmp-l-oci-cc", limits=({**OCI_LIMITS, "cohere.com/cc-gpu-2": 1},),
+    )
 
-    with pytest.raises(ValueError, match="exactly one bare-metal machine type"):
+    targets = derive.extract_target_fields(
+        "cmp-l-oci-cc", model, machine_types,
+    )["targets"]
+
+    assert [(t["provider"], t["machine_type"]) for t in targets] == [
+        ("oci", "BM.GPU.B200.8"), ("gcp", "gcp-bm"),
+    ]
+    with pytest.raises(ValueError, match="no bare-metal machine type has"):
         derive.extract_target_fields(
-            "cmp-l-oci-cc", rendered_oci_model("cmp-l-oci-cc"), machine_types,
+            "cmp-l-oci-cc", model, {"one-gpu-bm": machine_types["one-gpu-bm"]},
         )
 
 
@@ -508,6 +516,9 @@ def test_manifest_schema_takes_exactly_one_spec():
     assert errors({**oci, "baremetal_spec": SPEC_BAREMETAL}) == []
     assert errors({**oci, "baremetal_spec": {**SPEC_BAREMETAL, "gpus": 0}}) == []
     assert errors({**gcp, "peerpod_spec": peerpod}) == []
+    # A model is written into Rego comments, so a line break would end one.
+    for model in ("cmp-l\nallow := true", "cmp-l\n"):
+        assert errors({**gcp, "peerpod_spec": peerpod, "model": model})
     assert errors(oci)
     assert errors({**oci, "baremetal_spec": SPEC_BAREMETAL, "peerpod_spec": peerpod})
     assert errors({**oci, "kata_guest_digest": GUEST_DIGEST})
@@ -520,24 +531,40 @@ def test_manifest_schema_takes_exactly_one_spec():
     assert errors({**gcp, "podvm_image_tag": "t"})
 
 
-def test_manifest_spec_must_match_the_machine_type_deployment():
+@pytest.mark.parametrize(
+    "spec, message",
+    [
+        ({"peerpod_spec": {"podvm_image_tag": "t"}}, "is baremetal, so the target needs"),
+        ({"baremetal_spec": {**SPEC_BAREMETAL, "gpus": 16}}, "16 GPUs, but machine_type"),
+    ],
+)
+def test_manifest_target_must_fit_its_machine_type(tmp_path, spec, message):
+    """Both readers hold a target to its machine type: generate and merge
+    through load_manifest_targets, and validate-manifest on the committed file."""
     contract = load_action(
         "manifest_contract_spec_deployment",
         ".github/actions/generate-policy/generate_policy/manifest_contract.py",
     )
-    digest = "a" * 96
-    target = {
+    validator = load_action(
+        "validate_manifest_spec_deployment",
+        ".github/actions/validate-manifest/validate_manifest.py",
+    )
+    initdata = b"test"
+    digest = hashlib.sha384(initdata).hexdigest()
+    (tmp_path / "initdata").mkdir()
+    (tmp_path / "initdata" / f"{digest}.toml").write_bytes(initdata)
+    document = {"schema_version": 2, "targets": [{
         "model": "cmp-l", "provider": "oci", "machine_type": "BM.GPU.B200.8",
-        "peerpod_spec": {"podvm_image_tag": "t"},
+        **spec,
         "initdata_file": f"initdata/{digest}.toml", "initdata_sha384": digest,
         "sources": [TEST_SHA],
-    }
+    }]}
+    manifest = tmp_path / "manifest.yaml"
+    manifest.write_text(yaml.safe_dump(document))
 
-    with pytest.raises(ValueError, match="is baremetal, so the target needs"):
-        contract.load_manifest_targets(
-            {"schema_version": 2, "targets": [target]},
-            contract.load_machine_types(),
-        )
+    with pytest.raises(ValueError, match=message):
+        contract.load_manifest_targets(document, contract.load_machine_types())
+    assert any(message in error for error in validator.validate_manifest(manifest))
 
 
 def test_target_hash_covers_content_but_not_bookkeeping():
@@ -558,6 +585,11 @@ def test_target_hash_covers_content_but_not_bookkeeping():
     }
     same = {**target, "added": "2027-01-01", "sources": ["b" * 40]}
     assert merge.target_hash(target) == merge.target_hash(same)
+    # As YAML reads a hand-written 770 rather than a derived 770.0.
+    whole = {**target, "baremetal_spec": {**SPEC_BAREMETAL, "ram_gib": 770.0}}
+    assert merge.target_hash(whole) == merge.target_hash(
+        {**whole, "baremetal_spec": {**SPEC_BAREMETAL, "ram_gib": 770}}
+    )
 
     changed = [
         {**target, "model": "other"},

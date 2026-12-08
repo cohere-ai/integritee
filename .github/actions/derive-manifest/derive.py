@@ -93,7 +93,7 @@ RENDERED_PATHS = {
         "template",
         "metadata",
         "annotations",
-        "io.katacontainers.config.hypervisor.guest",
+        "io.katacontainers.config.hypervisor.guest_digest",
     ),
 }
 CONTAINERS_PATH = ("spec", "template", "spec", "containers")
@@ -344,7 +344,9 @@ def extract_target_fields(
     built_yaml: str,
     machine_types: dict[str, dict],
 ) -> dict:
-    """Extract and validate one target from rendered multi-document YAML."""
+    """Extract and validate a model's initdata and targets from rendered
+    multi-document YAML: one target for a peer pod, and one per bare-metal
+    machine type a bare-metal pod fits on."""
     try:
         documents = list(yaml.safe_load_all(built_yaml))
     except yaml.YAMLError as error:
@@ -374,36 +376,36 @@ def extract_target_fields(
             f"'{'.'.join(RENDERED_PATHS['workload_name'])}' is "
             f"'{workload_name}', expected '{model_id}'"
         )
-    provider = _required_rendered_text(model_id, workload, "provider")
     initdata = _required_rendered_text(model_id, workload, "initdata")
     runtime_class = _required_rendered_text(model_id, workload, "runtime_class")
 
+    if runtime_class == BAREMETAL_RUNTIME:
+        return {
+            "initdata": initdata,
+            "targets": _baremetal_targets(model_id, workload, machine_types),
+        }
+
+    provider = _required_rendered_text(model_id, workload, "provider")
     if provider not in PROVIDERS:
         raise ValueError(
             f"model '{model_id}': unsupported field "
             f"'{'.'.join(RENDERED_PATHS['provider'])}' value '{provider}'"
         )
-    if runtime_class == BAREMETAL_RUNTIME:
-        deployment = "baremetal"
-        machine_type = _baremetal_machine_type(model_id, machine_types)
-    else:
-        deployment = "peerpod"
-        expected_runtime = PEERPOD_RUNTIMES.get(provider)
-        if runtime_class != expected_runtime:
-            raise ValueError(
-                f"model '{model_id}': field "
-                f"'{'.'.join(RENDERED_PATHS['runtime_class'])}' "
-                f"is '{runtime_class}' for provider '{provider}', expected "
-                f"'{BAREMETAL_RUNTIME}' or a peer-pod runtime "
-                f"({expected_runtime or 'none for this provider'})"
-            )
-        machine_type = _required_rendered_text(model_id, workload, "machine_type")
-        image = _required_rendered_text(model_id, workload, "podvm_image")
-
+    expected_runtime = PEERPOD_RUNTIMES.get(provider)
+    if runtime_class != expected_runtime:
+        raise ValueError(
+            f"model '{model_id}': field "
+            f"'{'.'.join(RENDERED_PATHS['runtime_class'])}' "
+            f"is '{runtime_class}' for provider '{provider}', expected "
+            f"'{BAREMETAL_RUNTIME}' or a peer-pod runtime "
+            f"({expected_runtime or 'none for this provider'})"
+        )
+    machine_type = _required_rendered_text(model_id, workload, "machine_type")
+    image = _required_rendered_text(model_id, workload, "podvm_image")
     target = {
         "provider": provider,
         "machine_type": machine_type,
-        f"{deployment}_spec": {},
+        "peerpod_spec": {},
     }
     try:
         target_provider(target, machine_types, SCHEMA_VERSION)
@@ -412,38 +414,40 @@ def extract_target_fields(
         raise ValueError(
             f"model '{model_id}': invalid provider/machine type: {error}"
         ) from error
-
-    if deployment == "baremetal":
-        target["baremetal_spec"] = {
-            "kata_guest_digest": _kata_guest_digest(model_id, workload),
-            **_baremetal_pod_size(model_id, workload),
-        }
-    else:
-        target["peerpod_spec"] = {
-            "podvm_image_tag": _podvm_image_tag(model_id, provider, image),
-        }
-
-    return {**target, "initdata": initdata}
+    target["peerpod_spec"]["podvm_image_tag"] = _podvm_image_tag(
+        model_id, provider, image,
+    )
+    return {"initdata": initdata, "targets": [target]}
 
 
-def _baremetal_machine_type(model_id: str, machine_types: dict[str, dict]) -> str:
-    """The bare-metal machine type a bare-metal pod runs on.
+def _baremetal_targets(
+    model_id: str, workload: dict, machine_types: dict[str, dict],
+) -> list[dict]:
+    """One target per bare-metal machine type with GPUs enough for the pod.
 
-    A bare-metal chart names no host, so this assumes the only bare-metal
-    machine type and fails while there are several. Since a target isn't tied
-    to one host, the plan once there are several is one target per bare-metal
-    machine type the pod fits on, by GPU count and model.
+    A bare-metal chart names no host, and any host may run it, so each gets a
+    target, with the host's provider.
+
+    TODO: also match the machine type's gpu model once charts name the GPU
+    type they need; today they give only a GPU count.
     """
-    baremetal = [
-        name for name, machine in machine_types.items()
+    spec = {
+        "kata_guest_digest": _kata_guest_digest(model_id, workload),
+        **_baremetal_pod_size(model_id, workload),
+    }
+    targets = [
+        {"provider": machine["provider"], "machine_type": name,
+         "baremetal_spec": spec}
+        for name, machine in machine_types.items()
         if machine["deployment"] == "baremetal"
+        and spec["gpus"] <= machine.get("gpus", 0)
     ]
-    if len(baremetal) != 1:
+    if not targets:
         raise ValueError(
-            f"model '{model_id}': a bare-metal pod needs exactly one bare-metal "
-            f"machine type to assume, found {baremetal or 'none'}"
+            f"model '{model_id}': no bare-metal machine type has the pod's "
+            f"{spec['gpus']} GPUs"
         )
-    return baremetal[0]
+    return targets
 
 
 def _kata_guest_digest(model_id: str, workload: dict) -> str:
@@ -497,6 +501,13 @@ def _baremetal_pod_size(model_id: str, workload: dict) -> dict:
     limit, Kata falls back to its configured defaults or to CPU shares, so both
     are required. Kubernetes combines init-container limits with a max rather
     than a sum, and no confidential chart sets them, so they are rejected.
+
+    TODO: Kubernetes 1.38 (kubernetes#140810) stops summing partial limits:
+    if any init or regular container leaves its CPU or memory limit unset,
+    kubelet gives the sandbox none and Kata boots its default size. Before our
+    clusters reach 1.38, the confidential charts must set both limits on every
+    container, and this must require that and size the pod as Kubernetes does:
+    the larger of the app containers' sum and the largest init container.
     """
     for limits in _container_limits(model_id, workload, INIT_CONTAINERS_PATH):
         if "cpu" in limits or "memory" in limits:
@@ -593,7 +604,7 @@ def derive_manifest(
     targets: list[dict] = []
     with tempfile.TemporaryDirectory(prefix="kustomize-home-") as home:
         environment = render_environment(Path(home))
-        for model_id in model_ids:
+        for index, model_id in enumerate(model_ids, 1):
             model_path = generated_path / model_id
             model_dir = root / model_path
             if model_dir.is_symlink() or not model_dir.is_dir():
@@ -622,22 +633,16 @@ def derive_manifest(
                     f"{error}"
                 ) from error
 
-            target = {
-                "model": model_id.removesuffix(CC_SUFFIX),
-                "provider": fields["provider"],
-                "machine_type": fields["machine_type"],
-                **{
-                    spec: fields[spec]
-                    for spec in ("peerpod_spec", "baremetal_spec")
-                    if spec in fields
-                },
-                "initdata_file": initdata_file,
-                "initdata_sha384": initdata_sha384,
-                "added": datetime.date.today().isoformat(),
-                "sources": [ref],
-            }
-            targets.append(target)
-            print(f"Derived {len(targets)} of {len(model_ids)} CC targets")
+            for fields_target in fields["targets"]:
+                targets.append({
+                    "model": model_id.removesuffix(CC_SUFFIX),
+                    **fields_target,
+                    "initdata_file": initdata_file,
+                    "initdata_sha384": initdata_sha384,
+                    "added": datetime.date.today().isoformat(),
+                    "sources": [ref],
+                })
+            print(f"Derived {index} of {len(model_ids)} CC models")
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(

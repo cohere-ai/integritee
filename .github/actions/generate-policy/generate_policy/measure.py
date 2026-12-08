@@ -138,11 +138,11 @@ def kata_vm_size(
             raise ValueError(f"{kata_config}: {key} is not set")
 
     total_vcpus = _f32(_f32(hypervisor["overhead_vcpus"]) + _f32(vcpus))
-    memory_mib = round(ram_gib * 1024)
-    memory_mib += memory_mib % 2
+    ram_mib = round(ram_gib * 1024)
+    ram_mib += ram_mib % 2
     return (
         math.ceil(max(total_vcpus, 1.0)),
-        hypervisor["overhead_memory"] + memory_mib,
+        hypervisor["overhead_memory"] + ram_mib,
     )
 
 
@@ -152,7 +152,10 @@ def _f32(value: float) -> float:
 
 def _load_kata_config(path: Path) -> dict:
     """A Kata config with its config.d drop-ins merged over it in name order,
-    as Kata and cvm-measure read it."""
+    as Kata and cvm-measure read it.
+
+    Kept here rather than imported from cvm-measure, whose internals aren't an
+    API, so sizing and its tests don't need cvm-measure installed."""
     config = tomllib.loads(path.read_text())
     drop_in_dir = path.parent / "config.d"
     if drop_in_dir.is_dir():
@@ -176,7 +179,7 @@ def compute_kata_tdx_measurements(
     kata_dir: Path,
     platform_file: Path,
     vcpus: int,
-    memory_mib: int,
+    ram_mib: int,
     gpus: int,
     output_dir: Path,
 ) -> dict:
@@ -192,7 +195,7 @@ def compute_kata_tdx_measurements(
         "--kata-dir", str(kata_dir),
         "--platform", str(platform_file),
         "--vcpus", str(vcpus),
-        "--memory-mib", str(memory_mib),
+        "--memory-mib", str(ram_mib),
         "--gpus", str(gpus),
         "--output-format", "json",
     ], output_dir)

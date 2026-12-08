@@ -314,7 +314,8 @@ def _verify_attestation(ref: str, *args: str) -> list[dict]:
     """Verify an OCI artifact's build provenance with gh, and return it."""
     result = subprocess.run(
         ["gh", "attestation", "verify", f"oci://{ref}",
-         "--repo", KATA_REPO, *args, "--format", "json"],
+         "--repo", KATA_REPO, "--deny-self-hosted-runners", *args,
+         "--format", "json"],
         capture_output=True, text=True,
     )
     if result.returncode != 0:

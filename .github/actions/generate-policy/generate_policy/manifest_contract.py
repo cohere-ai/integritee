@@ -99,6 +99,9 @@ def target_content_hash(target: dict) -> str:
         key: value for key, value in target.items()
         if key not in TARGET_BOOKKEEPING_FIELDS
     }
+    # Every number as a float, since YAML reads 760 as an int and 760.0 as a
+    # float, and both are the same target.
+    content = json.loads(json.dumps(content), parse_int=float)
     payload = json.dumps(content, sort_keys=True, separators=(",", ":")).encode()
     return hashlib.sha256(payload).hexdigest()
 
@@ -136,7 +139,8 @@ def target_provider(
 
 
 def target_spec(target: dict, machine: dict) -> str:
-    """The target's spec, which must be the one its machine type deploys."""
+    """The target's spec, which must be the one its machine type deploys,
+    asking for no more GPUs than the machine has."""
     spec = f"{machine['deployment']}_spec"
     present = [f"{deployment}_spec" for deployment in DEPLOYMENTS
                if f"{deployment}_spec" in target]
@@ -146,14 +150,13 @@ def target_spec(target: dict, machine: dict) -> str:
             f"{machine['deployment']}, so the target needs {spec} alone, "
             f"not {present or 'no spec'}"
         )
+    gpus = target[spec].get("gpus", 0)
+    if gpus > machine.get("gpus", 0):
+        raise ValueError(
+            f"{gpus} GPUs, but machine_type {target['machine_type']!r} has "
+            f"{machine.get('gpus', 0)}"
+        )
     return spec
-
-
-def runtime_class(provider: str, deployment: str) -> str | None:
-    """The runtime class a pod of this kind runs under, if supported."""
-    if deployment == "baremetal":
-        return BAREMETAL_RUNTIME
-    return PEERPOD_RUNTIMES.get(provider)
 
 
 def load_manifest_targets(
