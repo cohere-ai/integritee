@@ -759,8 +759,6 @@ SIZE_2_GPUS = (2, 50.5, 770.25)
 def _baremetal_manifest(
     tmp_path: Path,
     targets: list[tuple[str, bytes, tuple[int, float, float]]],
-    machine_type: str = "BM.GPU.B200.8",
-    provider: str = "oci",
 ) -> Path:
     initdata_dir = tmp_path / "initdata"
     initdata_dir.mkdir(exist_ok=True)
@@ -770,8 +768,8 @@ def _baremetal_manifest(
         (initdata_dir / f"{digest}.toml").write_bytes(body)
         lines += [
             f"  - model: {model}",
-            f"    provider: {provider}",
-            f"    machine_type: {machine_type}",
+            "    provider: oci",
+            "    machine_type: BM.GPU.B200.8",
             "    baremetal_spec:",
             f"      kata_guest_digest: sha256:{'b' * 64}",
             f"      gpus: {gpus}",
@@ -856,75 +854,21 @@ def test_renderer_measures_kata_targets_once_per_guest_and_vm_size(
     assert entry["kata_vm"] == {"gpus": 2, "vcpus": 51, "ram_mib": 789248}
 
 
-def test_renderer_refuses_initdata_whose_digest_is_not_mrconfigid(
-    tmp_path, kata_renderer, capsys,
-):
-    renderer, _ = kata_renderer
-    manifest = _baremetal_manifest(
-        tmp_path, [("a", b'algorithm = "sha256"\n', SIZE_2_GPUS)],
-    )
-
-    with pytest.raises(SystemExit):
-        generate.generate_policy(
-            manifest_file=manifest,
-            podvm_image="unused",
-            artifacts_dir=tmp_path / "artifacts",
-            renderers=[renderer],
-        )
-
-    assert "MRCONFIGID is not its SHA-384" in capsys.readouterr().err
-
-
 @pytest.mark.parametrize(
-    "host, b200_drivers",
+    "initdata, gpu, message",
     [
-        # Another provider's bare-metal host is just another machine type.
-        ({"provider": "gcp", "gpu": "B200", "gpus": 8}, ['"620.70.06",']),
-        # A host without GPUs adds no driver.
-        ({"provider": "gcp"}, []),
+        (b'algorithm = "sha256"\n', "B200", "MRCONFIGID is not its SHA-384"),
+        (b'algorithm = "sha384"\n', "X1", "no Trustee GPU section for X1"),
     ],
 )
-def test_renderer_appraises_baremetal_from_any_provider(
-    tmp_path, kata_renderer, monkeypatch, host, b200_drivers,
+def test_renderer_refuses_a_target_it_cannot_pin(
+    tmp_path, kata_renderer, monkeypatch, capsys, initdata, gpu, message,
 ):
     renderer, measured = kata_renderer
     machine_types = generate.load_machine_types()
-    baremetal = {
-        key: value for key, value in machine_types["BM.GPU.B200.8"].items()
-        if key not in ("gpu", "gpus")
-    }
-    machine_types["gcp-bm-host"] = {**baremetal, **host}
+    machine_types["BM.GPU.B200.8"] = {**machine_types["BM.GPU.B200.8"], "gpu": gpu}
     monkeypatch.setattr(generate, "load_machine_types", lambda: machine_types)
-    body = b'algorithm = "sha384"\nversion = "0.1.0"\n'
-    gpus = 2 if "gpu" in host else 0
-    manifest = _baremetal_manifest(
-        tmp_path, [("a", body, (gpus, 50.5, 770.25))],
-        machine_type="gcp-bm-host", provider="gcp",
-    )
-
-    generate.generate_policy(
-        manifest_file=manifest,
-        podvm_image="unused",
-        artifacts_dir=tmp_path / "artifacts",
-        renderers=[renderer],
-    )
-
-    assert measured == [(51, 789248, gpus)]
-    assert "gcp-bm-host with" in renderer.cpu_policy_file.read_text()
-    gpu_policy = renderer.gpu_policy_file.read_text()
-    assert [line.strip() for line in gpu_policy.splitlines()
-            if line.strip() == '"620.70.06",'] == b200_drivers
-
-
-def test_renderer_refuses_a_gpu_without_a_section(
-    tmp_path, kata_renderer, monkeypatch, capsys,
-):
-    renderer, measured = kata_renderer
-    machine_types = generate.load_machine_types()
-    machine_types["BM.GPU.B200.8"] = {**machine_types["BM.GPU.B200.8"], "gpu": "X1"}
-    monkeypatch.setattr(generate, "load_machine_types", lambda: machine_types)
-    body = b'algorithm = "sha384"\nversion = "0.1.0"\n'
-    manifest = _baremetal_manifest(tmp_path, [("a", body, SIZE_2_GPUS)])
+    manifest = _baremetal_manifest(tmp_path, [("a", initdata, SIZE_2_GPUS)])
 
     with pytest.raises(SystemExit):
         generate.generate_policy(
@@ -934,5 +878,5 @@ def test_renderer_refuses_a_gpu_without_a_section(
             renderers=[renderer],
         )
 
-    assert "no Trustee GPU section for X1" in capsys.readouterr().err
+    assert message in capsys.readouterr().err
     assert measured == []

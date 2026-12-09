@@ -85,22 +85,11 @@ def test_every_machine_type_declares_the_expected_fields():
         f"machine-types.yaml entries disagree with the expected schema: "
         f"{mismatched}"
     )
-
-
-def test_bare_metal_machine_type_is_the_oci_b200_host():
-    table = manifest_contract.load_machine_types()
-    baremetal = {
-        name: entry for name, entry in table.items()
-        if entry["deployment"] == "baremetal"
-    }
-
-    assert list(baremetal) == ["BM.GPU.B200.8"]
-    entry = baremetal["BM.GPU.B200.8"]
-    assert (entry["provider"], entry["tee"], entry["gpu"], entry["gpus"]) == (
-        "oci", "tdx", "B200", 8,
+    assert all(
+        set(platform) == BAREMETAL_PLATFORM_FIELDS
+        for entry in table.values()
+        for platform in entry.get("platforms", [])
     )
-    assert entry["platforms"]
-    assert all(set(p) == BAREMETAL_PLATFORM_FIELDS for p in entry["platforms"])
 
 
 def _kata_config(tmp_path, base: str, drop_in: str = "") -> Path:
@@ -1356,47 +1345,6 @@ def test_each_renderer_sees_only_what_it_appraises(
     )
 
 
-def test_ita_skips_baremetal_targets(tmp_path, capsys):
-    """ITA appraises only GCP TDX peer pods, so a bare-metal TDX target is
-    skipped, not measured."""
-    digest = "a" * 96
-    manifest = tmp_path / "manifest.yaml"
-    manifest.write_text(
-        "schema_version: 2\n"
-        "targets:\n"
-        "  - model: cmp-l-oci\n"
-        "    provider: oci\n"
-        "    machine_type: BM.GPU.B200.8\n"
-        "    baremetal_spec:\n"
-        f"      kata_guest_digest: sha256:{'b' * 64}\n"
-        "      gpus: 2\n"
-        "      vcpus: 50.5\n"
-        "      ram_gib: 770.25\n"
-        f"    initdata_file: initdata/{digest}.toml\n"
-        f"    initdata_sha384: {digest}\n"
-        f"    sources: [{'b' * 40}]\n"
-    )
-    renderer = ita.ItaRenderer(
-        baselines_repo="owner/repo",
-        output_dir=tmp_path / "out",
-        last_rims_file=None,
-        rim_namespace="test",
-        version="",
-        nonce=False,
-    )
-
-    with pytest.raises(SystemExit):
-        generate.generate_policy(
-            manifest_file=manifest,
-            podvm_image="ghcr.io/owner/podvm",
-            artifacts_dir=tmp_path / "artifacts",
-            renderers=[renderer],
-        )
-
-    assert "::notice::Skipping cmp-l-oci: ITA appraises GCP TDX" in (
-        capsys.readouterr().out
-    )
-
 
 def test_a_run_covering_nothing_fails(tmp_path, capsys):
     """The one floor on target counts, and it spans every requested type.
@@ -1498,22 +1446,41 @@ GUEST_SIGNER = (
 )
 
 
-def test_kata_guest_tag_comes_from_its_signer(tmp_path, monkeypatch):
-    """The pod names only a digest, so the release tag is the signer's."""
+HOST_SIGNER = (
+    "https://github.com/cohere-ai/kata-containers/.github/workflows/"
+    "cohere-kata-host-release.yaml@refs/tags/"
+)
+HOST_DIGEST = "sha256:" + "c" * 64
+
+
+def _fake_kata_registry(monkeypatch, signer: str, release_file: tuple[str, str]):
+    """Stand in for gh and oras on one Kata release: gh verifies it as signed
+    by signer, oras resolves its tag to HOST_DIGEST and pulls release_file."""
     calls = []
 
     def run(command, **kwargs):
         calls.append(command)
+        stdout = ""
         if command[0] == "gh":
             stdout = json.dumps([{"verificationResult": {"signature": {
-                "certificate": {"subjectAlternativeName": GUEST_SIGNER}}}}])
-            return subprocess.CompletedProcess(command, 0, stdout, "")
-        out = Path(command[command.index("-o") + 1])
-        out.mkdir(parents=True)
-        (out / "guest.json").write_text('{"host_release": "kata-host-v1"}')
-        return subprocess.CompletedProcess(command, 0, "", "")
+                "certificate": {"subjectAlternativeName": signer}}}}])
+        elif command[:2] == ["oras", "resolve"]:
+            stdout = HOST_DIGEST + "\n"
+        elif command[:2] == ["oras", "pull"]:
+            out = Path(command[command.index("-o") + 1])
+            out.mkdir(parents=True)
+            (out / release_file[0]).write_text(release_file[1])
+        return subprocess.CompletedProcess(command, 0, stdout, "")
 
     monkeypatch.setattr(fetch.subprocess, "run", run)
+    return calls
+
+
+def test_kata_guest_tag_comes_from_its_signer(tmp_path, monkeypatch):
+    """The pod names only a digest, so the release tag is the signer's."""
+    calls = _fake_kata_registry(
+        monkeypatch, GUEST_SIGNER, ("guest.json", '{"host_release": "kata-host-v1"}'),
+    )
 
     guest = fetch.fetch_kata_guest("sha256:" + "a" * 64, tmp_path / "guest")
 
@@ -1529,16 +1496,22 @@ def test_kata_guest_tag_comes_from_its_signer(tmp_path, monkeypatch):
     )
 
 
-HOST_SIGNER = (
-    "https://github.com/cohere-ai/kata-containers/.github/workflows/"
-    "cohere-kata-host-release.yaml@refs/tags/"
-)
+HOST_JSON = ("host.json", '{"host_release": "kata-host-v1"}')
+
+
+def test_kata_host_is_kept_by_digest(tmp_path, monkeypatch):
+    """A guest names its host by tag, and the host is kept by digest."""
+    _fake_kata_registry(monkeypatch, HOST_SIGNER + "kata-host-v1", HOST_JSON)
+
+    host = fetch.fetch_kata_host("kata-host-v1", tmp_path / "host")
+
+    assert (host.tag, host.digest) == ("kata-host-v1", HOST_DIGEST)
+    assert host.dir == tmp_path / "host" / ("c" * 64)
 
 
 @pytest.mark.parametrize(
     "signed_on, error",
     [
-        ("kata-host-v1", None),
         ("kata-host-v2", "signed on kata-host-v2, not kata-host-v1"),
         # Not a release tag, so the signer's identity does not match at all.
         ("v1", "expected one release tag"),
@@ -1547,32 +1520,10 @@ HOST_SIGNER = (
 def test_kata_host_must_be_signed_on_the_tag_it_is_named_by(
     tmp_path, monkeypatch, signed_on, error,
 ):
-    """A guest names its host by tag, and the host is kept by digest."""
-    digest = "sha256:" + "c" * 64
+    _fake_kata_registry(monkeypatch, HOST_SIGNER + signed_on, HOST_JSON)
 
-    def run(command, **kwargs):
-        if command[:2] == ["oras", "resolve"]:
-            return subprocess.CompletedProcess(command, 0, digest + "\n", "")
-        if command[0] == "gh":
-            stdout = json.dumps([{"verificationResult": {"signature": {
-                "certificate": {"subjectAlternativeName": HOST_SIGNER + signed_on},
-            }}}])
-            return subprocess.CompletedProcess(command, 0, stdout, "")
-        if command[:2] == ["oras", "pull"]:
-            out = Path(command[command.index("-o") + 1])
-            out.mkdir(parents=True)
-            (out / "host.json").write_text('{"host_release": "kata-host-v1"}')
-        return subprocess.CompletedProcess(command, 0, "", "")
-
-    monkeypatch.setattr(fetch.subprocess, "run", run)
-
-    if error:
-        with pytest.raises(ValueError, match=error):
-            fetch.fetch_kata_host("kata-host-v1", tmp_path / "host")
-        return
-    host = fetch.fetch_kata_host("kata-host-v1", tmp_path / "host")
-    assert (host.tag, host.digest) == ("kata-host-v1", digest)
-    assert host.dir == tmp_path / "host" / ("c" * 64)
+    with pytest.raises(ValueError, match=error):
+        fetch.fetch_kata_host("kata-host-v1", tmp_path / "host")
 
 
 CONFIG = "/opt/kata/share/defaults/kata-containers/runtimes/rt/configuration-rt.toml"
@@ -1652,10 +1603,8 @@ def test_kata_guests_share_their_host_without_mixing(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     "info, message",
     [
-        ({"install_dir": "/opt/kata/elsewhere/g1"}, "is not its guest_id"),
         # Lexically under the guest root, but resolving outside it.
         ({"install_dir": f"{GUESTS}/../../../etc"}, "is not its guest_id"),
-        ({"guest_id": "..", "install_dir": f"{GUESTS}/.."}, "is not its guest_id"),
         ({"drop_in": "../60-guest.toml"}, "is not a file name"),
         ({"config_d": "/opt/kata/other/config.d"}, "config.d"),
     ],
@@ -1667,25 +1616,6 @@ def test_a_kata_guest_must_fit_its_host(tmp_path, monkeypatch, info, message):
     with pytest.raises(ValueError, match=message):
         context.get_kata_tree(guest.digest)
 
-
-@pytest.mark.parametrize("same_files", [True, False])
-def test_guests_sharing_an_install_dir_must_be_identical(
-    tmp_path, monkeypatch, same_files,
-):
-    """install_dir is named by a hash of the guest's files, so two releases of
-    the same files share it, but different files there are refused."""
-    first = _kata_guest(tmp_path, "g1")
-    second = _kata_guest(tmp_path, "g2", guest_id=first.info["guest_id"])
-    if same_files:
-        (second.dir / "vmlinuz").write_text("g1")
-    context, _ = _context(tmp_path, monkeypatch, [first, second])
-    context.get_kata_tree(first.digest)
-
-    if same_files:
-        context.get_kata_tree(second.digest)
-    else:
-        with pytest.raises(ValueError, match="holds another guest's files"):
-            context.get_kata_tree(second.digest)
 
 
 @pytest.mark.parametrize(

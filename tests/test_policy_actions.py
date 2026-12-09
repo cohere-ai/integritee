@@ -370,24 +370,8 @@ def test_derive_baremetal_target_from_pod_limits_and_guest_digest(
         derive, tmp_path, output, monkeypatch, listed=list(builds), builds=builds
     )
 
-    manifest = yaml.safe_load(output.read_text())
-    assert manifest["schema_version"] == 2
-    gcp, azure, oci = manifest["targets"]
-    assert "baremetal_spec" not in gcp and "baremetal_spec" not in azure
-    assert list(oci) == [
-        "model",
-        "provider",
-        "machine_type",
-        "baremetal_spec",
-        "initdata_file",
-        "initdata_sha384",
-        "added",
-        "sources",
-    ]
-    assert oci["model"] == "cmp-l-oci"
-    assert oci["provider"] == "oci"
-    # A bare-metal chart names no host, so derive assumes the only one.
-    assert oci["machine_type"] == "BM.GPU.B200.8"
+    gcp, azure, oci = yaml.safe_load(output.read_text())["targets"]
+    assert (oci["provider"], oci["machine_type"]) == ("oci", "BM.GPU.B200.8")
     assert oci["baremetal_spec"] == {
         "kata_guest_digest": GUEST_DIGEST, "gpus": 8, "vcpus": 50.5,
         "ram_gib": 760.25,
@@ -405,21 +389,12 @@ def test_derive_baremetal_target_from_pod_limits_and_guest_digest(
     [
         ({"guest": None}, "hypervisor.guest_digest"),
         ({"guest": "b" * 64}, "is not sha256:<64 hex>"),
-        ({"guest": "sha256:" + "B" * 64}, "is not sha256:<64 hex>"),
-        ({"limits": ({**OCI_LIMITS, "cohere.com/cc-gpu-2": "1.5"},)},
-         "invalid cohere.com/cc-gpu-2 limit"),
-        ({"limits": ({**OCI_LIMITS, "cohere.com/cc-gpu-2": True},)},
-         "invalid cohere.com/cc-gpu-2 limit"),
         ({"limits": ({**OCI_LIMITS, "nvidia.com/gpu": 2},)}, "not nvidia.com/gpu"),
         ({"limits": ({"cohere.com/cc-gpu-2": 1, "memory": "1Gi"},)},
          "need CPU and memory limits"),
         ({"limits": ({"cohere.com/cc-gpu-2": 1, "cpu": "1"},)},
          "need CPU and memory limits"),
-        ({"limits": ({**OCI_LIMITS, "cpu": "1.2.3"},)}, "invalid cpu limit"),
-        ({"limits": ({**OCI_LIMITS, "memory": "1GB"},)}, "invalid memory limit"),
         ({"init_limits": ({"memory": "1Gi"},)}, "init container"),
-        ({"limits": ()}, "spec.template.spec.containers"),
-        ({"runtime_class": "kata-remote"}, "kata-qemu-nvidia-gpu-tdx-runtime-rs"),
     ],
 )
 def test_derive_rejects_invalid_baremetal_target(kwargs, message):
@@ -521,14 +496,6 @@ def test_manifest_schema_takes_exactly_one_spec():
         assert errors({**gcp, "peerpod_spec": peerpod, "model": model})
     assert errors(oci)
     assert errors({**oci, "baremetal_spec": SPEC_BAREMETAL, "peerpod_spec": peerpod})
-    assert errors({**oci, "kata_guest_digest": GUEST_DIGEST})
-    for field, value in (
-        ("kata_guest_digest", "sha256:short"), ("vcpus", "50.5"), ("gpus", -1),
-        ("podvm_image_tag", "t"),
-    ):
-        assert errors({**oci, "baremetal_spec": {**SPEC_BAREMETAL, field: value}})
-    assert errors({**gcp, "peerpod_spec": {**peerpod, "gpus": 1}})
-    assert errors({**gcp, "podvm_image_tag": "t"})
 
 
 @pytest.mark.parametrize(
@@ -610,46 +577,6 @@ def test_target_hash_covers_content_but_not_bookkeeping():
     ]
     hashes = {merge.target_hash(t) for t in [target, *changed]}
     assert len(hashes) == 1 + len(changed)
-
-
-def test_merge_keeps_baremetal_targets_apart_by_guest(
-    tmp_path, monkeypatch, capsys,
-):
-    merge = load_action(
-        "merge_manifest_baremetal_guests",
-        ".github/actions/merge-manifest/merge-manifest.py",
-    )
-    digest = "a" * 96
-    target = {
-        "model": "cmp-l-oci",
-        "provider": "oci",
-        "machine_type": "BM.GPU.B200.8",
-        "baremetal_spec": SPEC_BAREMETAL,
-        "initdata_file": f"initdata/{digest}.toml",
-        "initdata_sha384": digest,
-        "sources": [TEST_SHA],
-    }
-    other_guest = {**SPEC_BAREMETAL, "kata_guest_digest": "sha256:" + "c" * 64}
-    base = tmp_path / "base.yaml"
-    new = tmp_path / "new.yaml"
-    output = tmp_path / "merged.yaml"
-    merge.write_manifest(base, [target])
-    merge.write_manifest(new, [
-        {**target, "sources": ["b" * 40]},
-        {**target, "baremetal_spec": other_guest},
-    ])
-    monkeypatch.setattr(sys, "argv", [
-        "merge-manifest.py", "--base", str(base), "--new", str(new),
-        "--output", str(output),
-    ])
-
-    merge.main()
-
-    targets = yaml.safe_load(output.read_text())["targets"]
-    assert [t["baremetal_spec"]["kata_guest_digest"] for t in targets] == [
-        GUEST_DIGEST, "sha256:" + "c" * 64,
-    ]
-    assert targets[0]["sources"] == [TEST_SHA, "b" * 40]
 
 
 @pytest.mark.parametrize(

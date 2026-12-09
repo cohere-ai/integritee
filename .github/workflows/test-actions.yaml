@@ -221,6 +221,17 @@ jobs:
               for value in values:
                   assert value in rego, f'{target["model"]}: {value} is in no policy or RIM'
 
+          # The bare-metal target is the live OCI E2E pod, so its registers
+          # must be the ones that TD's quote reported.
+          live_td = {
+              "mrtd": "382d7bb61e152a5cc6eb22922a4dc9d33025211e24ec199fe38d6233c39cd86bf633e3c4f6e62393cf7ce6da91069ca0",
+              "rtmr0": "8611d57e832f9d5fd9332e5ac5e3cd60b8a824c8403758e54c02ec235e283eaef4825b02f6cc50cd3ecf07d02d89bddc",
+              "rtmr1": "6dfe6c5acc2d1c1bd3c9d20c4b0587bc31d61c8c7165655cb0b072f21aaca2aea3cebd6cfec5aaf10d163d3bd80152fd",
+              "rtmr2": "608c013f01e2654e581b4eb4158004895e4ff545fe5230128365af7a07b5318cdb632d51bf39de41e060df5fc235b756",
+          }
+          [kata] = [t["kata_tdx"] for t in predicate["targets"] if t.get("kata_tdx")]
+          assert kata == {"oci-bm-gpu-b200-emr-c06f2": live_td}, f"Kata TDX registers {kata}"
+
           digest = hashlib.sha256(cpu_path.read_bytes()).hexdigest()
           assert predicate["trustee_policies"]["files"][cpu_path.name] == digest, (
               "predicate records a digest for a file it does not describe"
