@@ -672,6 +672,7 @@ def _body(**fields):
         # The DEBUG bit, bit 0 of the little-endian TD attributes.
         (_body(td_attributes="0100001000000000"), "configuration"),
         (_body(mr_owner="1" * 96), "configuration"),
+        (_body(mrsigner_seam="1" * 96), "hardware"),
         (lambda claims: claims["tdx"].update(collateral_expiration_status="1"),
          "hardware"),
         (lambda claims: claims["tdx"].update(tcb_status="Revoked"), "hardware"),
@@ -811,6 +812,11 @@ def kata_renderer(tmp_path, monkeypatch, tdx_claims):
         return {**_tdx_registers(tdx_claims), "rtmr0": rtmr0, "mrconfigid": "0" * 96}
 
     monkeypatch.setattr(trustee, "compute_kata_tdx_measurements", fake_measure)
+    # One platform, so more in machine-types.yaml don't change the counts.
+    machine_types = generate.load_machine_types()
+    host = machine_types["BM.GPU.B200.8"]
+    machine_types["BM.GPU.B200.8"] = {**host, "platforms": host["platforms"][:1]}
+    monkeypatch.setattr(generate, "load_machine_types", lambda: machine_types)
     renderer = trustee.TrusteeRenderer(
         output_dir=tmp_path / "policies", policy_version=POLICY_VERSION,
     )

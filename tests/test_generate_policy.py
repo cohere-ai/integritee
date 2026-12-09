@@ -1489,6 +1489,7 @@ def test_kata_guest_tag_comes_from_its_signer(tmp_path, monkeypatch):
     assert guest.info == {"host_release": "kata-host-v1"}
     gh = calls[0]
     assert gh[gh.index("--cert-identity-regex") + 1] == fetch.KATA_GUEST_SIGNER
+    assert "--deny-self-hosted-runners" in gh
     # The identity gh is told to require refuses anything but a release tag.
     assert re.fullmatch(fetch.KATA_GUEST_SIGNER, GUEST_SIGNER)
     assert not re.fullmatch(

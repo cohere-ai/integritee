@@ -370,8 +370,11 @@ def test_derive_baremetal_target_from_pod_limits_and_guest_digest(
         derive, tmp_path, output, monkeypatch, listed=list(builds), builds=builds
     )
 
-    gcp, azure, oci = yaml.safe_load(output.read_text())["targets"]
-    assert (oci["provider"], oci["machine_type"]) == ("oci", "BM.GPU.B200.8")
+    [oci] = [
+        t for t in yaml.safe_load(output.read_text())["targets"]
+        if t["machine_type"] == "BM.GPU.B200.8"
+    ]
+    assert oci["provider"] == "oci"
     assert oci["baremetal_spec"] == {
         "kata_guest_digest": GUEST_DIGEST, "gpus": 8, "vcpus": 50.5,
         "ram_gib": 760.25,
@@ -443,10 +446,12 @@ def test_derive_writes_a_target_per_baremetal_machine_type_it_fits():
         "derive_manifest_baremetal_hosts",
         ".github/actions/derive-manifest/derive.py",
     )
-    machine_types = derive.load_machine_types()
-    host = machine_types["BM.GPU.B200.8"]
-    machine_types["gcp-bm"] = {**host, "provider": "gcp"}
-    machine_types["one-gpu-bm"] = {**host, "gpus": 1}
+    host = derive.load_machine_types()["BM.GPU.B200.8"]
+    machine_types = {
+        "BM.GPU.B200.8": host,
+        "gcp-bm": {**host, "provider": "gcp"},
+        "one-gpu-bm": {**host, "gpus": 1},
+    }
     model = rendered_oci_model(
         "cmp-l-oci-cc", limits=({**OCI_LIMITS, "cohere.com/cc-gpu-2": 1},),
     )
@@ -458,6 +463,8 @@ def test_derive_writes_a_target_per_baremetal_machine_type_it_fits():
     assert [(t["provider"], t["machine_type"]) for t in targets] == [
         ("oci", "BM.GPU.B200.8"), ("gcp", "gcp-bm"),
     ]
+    # Each target has its own spec, so the manifest has no YAML aliases.
+    assert "&" not in yaml.dump(targets)
     with pytest.raises(ValueError, match="no bare-metal machine type has"):
         derive.extract_target_fields(
             "cmp-l-oci-cc", model, {"one-gpu-bm": machine_types["one-gpu-bm"]},

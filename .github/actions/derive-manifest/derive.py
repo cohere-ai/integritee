@@ -437,7 +437,7 @@ def _baremetal_targets(
     }
     targets = [
         {"provider": machine["provider"], "machine_type": name,
-         "baremetal_spec": spec}
+         "baremetal_spec": dict(spec)}
         for name, machine in machine_types.items()
         if machine["deployment"] == "baremetal"
         and spec["gpus"] <= machine.get("gpus", 0)
