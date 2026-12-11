@@ -1,0 +1,39 @@
+{
+  "_comment": "Trustee tdx verifier claims (cohere-ai/trustee 373f2aba, deps/verifier/src/tdx/claims.rs) for a live OCI B200 Kata pod VM: the quote body of cohere-ai/cvm-measure tests/fixtures/kata-tdx/live/2gpu-8cpu.td-quote-body. tcb_status and tcb_date are illustrative. init_data and report_data are lifted to the top level as transform_claims does.",
+  "tdx": {
+    "quote": {
+      "header": {
+        "version": "0400",
+        "tee_type": "81000000"
+      },
+      "body": {
+        "tcb_svn": "0c010400000000000000000000000000",
+        "mr_seam": "d0d80c085166ba78ccc69af268e5753cf0f3394523cb4ff7c50b08d9265c82489c099c377be6a400e4d2b57da924012c",
+        "mrsigner_seam": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "seam_attributes": "0000000000000000",
+        "td_attributes": "0000001000000000",
+        "xfam": "e71a060000000000",
+        "mr_td": "382d7bb61e152a5cc6eb22922a4dc9d33025211e24ec199fe38d6233c39cd86bf633e3c4f6e62393cf7ce6da91069ca0",
+        "mr_config_id": "d37a36afcc78bf3158acdeba4f249e41e4ff517f85bc63b59016bc1379d1893df7967479bfe4b1328f2499b9a80fc272",
+        "mr_owner": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "mr_owner_config": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "rtmr_0": "ca25ddb742fab26e6875aa5ba823f4dd12ae2f9305cb6a2adb7e758a57501b657e5a0785864a1f201c20a2b567cd92fd",
+        "rtmr_1": "d6b43e3da19a03637083812da38d29c04b6342173f326c29e83d234b7ae860f889a7c9b576063f50b98a60470e0b8c0c",
+        "rtmr_2": "eda3f12f8d6eb8e6805c0de09078e0a124f3a44f2672a3029b925b10add26aaef9286813111f65b36ee0659ed63032ee",
+        "rtmr_3": "c5fbd946f30d0f68ac6af134952a3873e6560e317c496041eed3cf5be7ce3f71e39ae24ae6d509497c83d78efeee1810"
+      }
+    },
+    "td_attributes": {
+      "debug": false,
+      "septve_disable": true,
+      "protection_keys": false,
+      "key_locker": false,
+      "perfmon": false
+    },
+    "tcb_status": "UpToDate",
+    "tcb_date": "2025-11-12T00:00:00Z",
+    "collateral_expiration_status": "0"
+  },
+  "init_data": "d37a36afcc78bf3158acdeba4f249e41e4ff517f85bc63b59016bc1379d1893df7967479bfe4b1328f2499b9a80fc272",
+  "report_data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+}

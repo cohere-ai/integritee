@@ -1,0 +1,68 @@
+{
+  "_comment": [
+    "Claims as remote NRAS emitted them for a live OCI B200 under claims 4.0,",
+    "from a Trustee EAR token's gpu0 annotated evidence (2026-12-04). Unlike",
+    "3.0, the opaque-data mismatch records are present, and null on success."
+  ],
+  "nvidia": {
+    "dbgstat": "disabled",
+    "eat_nonce": "f43cb442b149a50a6a0813b83ff2739283f0b304c68e7af164c642b57a32a688",
+    "exp": 1796425678,
+    "hwmodel": "GB100",
+    "iat": 1796422078,
+    "iss": "https://nras.attestation.nvidia.com",
+    "jti": "1cc01bdc-70b3-43ad-a324-146eab652148",
+    "measres": "success",
+    "nbf": 1796422078,
+    "oemid": "5703",
+    "secboot": true,
+    "ueid": "456135421035292844383391560147592918373432623146",
+    "x-nvidia-attestation-warning": null,
+    "x-nvidia-attester-claims": {},
+    "x-nvidia-gpu-arch-check": true,
+    "x-nvidia-gpu-attestation-report-cert-chain": {
+      "x-nvidia-cert-expiration-date": "9999-12-31T23:59:59Z",
+      "x-nvidia-cert-ocsp-nonce-matches": true,
+      "x-nvidia-cert-ocsp-response-valid": true,
+      "x-nvidia-cert-ocsp-status": "good",
+      "x-nvidia-cert-revocation-reason": null,
+      "x-nvidia-cert-status": "valid"
+    },
+    "x-nvidia-gpu-attestation-report-cert-chain-fwid-match": true,
+    "x-nvidia-gpu-attestation-report-nonce-match": true,
+    "x-nvidia-gpu-attestation-report-parsed": true,
+    "x-nvidia-gpu-attestation-report-signature-verified": true,
+    "x-nvidia-gpu-claims-version": "4.0",
+    "x-nvidia-gpu-driver-rim-cert-chain": {
+      "x-nvidia-cert-expiration-date": "2028-10-30T18:01:46Z",
+      "x-nvidia-cert-ocsp-nonce-matches": true,
+      "x-nvidia-cert-ocsp-response-valid": true,
+      "x-nvidia-cert-ocsp-status": "good",
+      "x-nvidia-cert-revocation-reason": null,
+      "x-nvidia-cert-status": "valid"
+    },
+    "x-nvidia-gpu-driver-rim-fetched": true,
+    "x-nvidia-gpu-driver-rim-measurements-available": true,
+    "x-nvidia-gpu-driver-rim-schema-validated": true,
+    "x-nvidia-gpu-driver-rim-signature-verified": true,
+    "x-nvidia-gpu-driver-rim-version-match": true,
+    "x-nvidia-gpu-driver-version": "620.70.06",
+    "x-nvidia-gpu-vbios-index-no-conflict": true,
+    "x-nvidia-gpu-vbios-rim-cert-chain": {
+      "x-nvidia-cert-expiration-date": "2028-03-03T20:09:48Z",
+      "x-nvidia-cert-ocsp-nonce-matches": true,
+      "x-nvidia-cert-ocsp-response-valid": true,
+      "x-nvidia-cert-ocsp-status": "good",
+      "x-nvidia-cert-revocation-reason": null,
+      "x-nvidia-cert-status": "valid"
+    },
+    "x-nvidia-gpu-vbios-rim-fetched": true,
+    "x-nvidia-gpu-vbios-rim-measurements-available": true,
+    "x-nvidia-gpu-vbios-rim-schema-validated": true,
+    "x-nvidia-gpu-vbios-rim-signature-verified": true,
+    "x-nvidia-gpu-vbios-rim-version-match": true,
+    "x-nvidia-gpu-vbios-version": "97.00.E4.00.1E",
+    "x-nvidia-mismatch-opaque-data-records": null,
+    "x-nvidia-overall-att-result": true
+  }
+}

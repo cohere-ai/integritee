@@ -1,4 +1,5 @@
-"""Fetch CVM artifacts: TDX baselines, OVMF firmware, and PodVM UKI/disk."""
+"""Fetch CVM artifacts: TDX baselines, OVMF firmware, PodVM UKI/disk, and
+Kata host and guest releases."""
 
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 BASELINE_ROOT = "baselines/gcp/tdx"
@@ -18,6 +20,20 @@ FIRMWARE_RE = re.compile(r"^[0-9a-f]{96}$")
 MACHINE_TYPE_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 VERSION_RE = re.compile(r"^v([1-9][0-9]*)$")
+
+# cohere-ai/kata-containers release info
+KATA_REPO = "cohere-ai/kata-containers"
+KATA_GUEST_IMAGE = f"ghcr.io/{KATA_REPO}/kata-guest"
+KATA_HOST_IMAGE = f"ghcr.io/{KATA_REPO}/kata-host"
+# Each release's signer: its release workflow, run on a protected release tag.
+KATA_GUEST_SIGNER = (
+    r"^https://github\.com/cohere-ai/kata-containers/\.github/workflows/"
+    r"cohere-kata-guest-release\.yaml@refs/tags/(kata-guest-v[^/]+)$"
+)
+KATA_HOST_SIGNER = (
+    r"^https://github\.com/cohere-ai/kata-containers/\.github/workflows/"
+    r"cohere-kata-host-release\.yaml@refs/tags/(kata-host-v[^/]+)$"
+)
 
 
 def _gh_api(api_path: str, *, allow_not_found: bool = False) -> object | None:
@@ -282,3 +298,101 @@ def fetch_uki(podvm_ref: str, dest_dir: Path) -> None:
 
     size = uki_path.stat().st_size / (1024 * 1024)
     print(f"  Extracted UKI ({size:.1f}M)")
+
+
+@dataclass(frozen=True)
+class KataRelease:
+    """A verified Kata host or guest release, pulled into dir."""
+
+    tag: str
+    digest: str
+    dir: Path
+    info: dict  # host.json or guest.json
+
+
+def _verify_attestation(ref: str, *args: str) -> list[dict]:
+    """Verify an OCI artifact's build provenance with gh, and return it."""
+    result = subprocess.run(
+        ["gh", "attestation", "verify", f"oci://{ref}",
+         "--repo", KATA_REPO, "--deny-self-hosted-runners", *args,
+         "--format", "json"],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        raise ValueError(
+            f"provenance check failed for {ref}: {result.stderr.strip()}"
+        )
+    return json.loads(result.stdout)
+
+
+def _pull(ref: str, dest: Path) -> None:
+    """oras checks every layer against the manifest the digest pins."""
+    shutil.rmtree(dest, ignore_errors=True)
+    subprocess.run(["oras", "pull", ref, "-o", str(dest)], check=True)
+
+
+def _signed_tag(ref: str, signer: str) -> str:
+    """Verify a Kata release's provenance, and return the tag it was signed on."""
+    tags = {
+        tag
+        for entry in _verify_attestation(ref, "--cert-identity-regex", signer)
+        for tag in re.findall(
+            signer,
+            entry["verificationResult"]["signature"]["certificate"][
+                "subjectAlternativeName"
+            ],
+        )
+    }
+    if len(tags) != 1:
+        raise ValueError(f"{ref}: expected one release tag, got {sorted(tags)}")
+    return tags.pop()
+
+
+def fetch_kata_guest(digest: str, parent: Path) -> KataRelease:
+    """Pull a Kata guest release by digest into parent/<digest>, once its
+    signer is verified.
+
+    The pod names only the digest, so the tag is read from the provenance.
+    """
+    ref = f"{KATA_GUEST_IMAGE}@{digest}"
+    tag = _signed_tag(ref, KATA_GUEST_SIGNER)
+    dest = parent / digest.removeprefix("sha256:")
+    if not dest.exists():
+        work = dest.with_name(f".{dest.name}.tmp")
+        _pull(ref, work)
+        work.rename(dest)
+    info = json.loads((dest / "guest.json").read_text())
+    return KataRelease(tag, digest, dest, info)
+
+
+def fetch_kata_host(tag: str, parent: Path) -> KataRelease:
+    """Pull and extract a Kata host release by tag into parent/<digest>, once
+    it is verified as signed on that tag.
+
+    The directory holds host.json and the extracted tree under root/.
+    """
+    digest = fetch_oci_digest(f"{KATA_HOST_IMAGE}:{tag}")
+    ref = f"{KATA_HOST_IMAGE}@{digest}"
+    signed = _signed_tag(ref, KATA_HOST_SIGNER)
+    if signed != tag:
+        raise ValueError(f"{ref}: signed on {signed}, not {tag}")
+    dest = parent / digest.removeprefix("sha256:")
+    if not dest.exists():
+        work = dest.with_name(f".{dest.name}.tmp")
+        shutil.rmtree(work, ignore_errors=True)
+        _pull(ref, work / "oci")
+        (work / "root").mkdir()
+        subprocess.run(
+            ["tar", "--zstd", "--no-same-owner", "-xf",
+             str(work / "oci" / "kata-host.tar.zst"), "-C", str(work / "root")],
+            check=True,
+        )
+        (work / "oci" / "host.json").rename(work / "host.json")
+        shutil.rmtree(work / "oci")
+        work.rename(dest)
+    info = json.loads((dest / "host.json").read_text())
+    if info.get("host_release") != tag:
+        raise ValueError(
+            f"{ref}: host.json names {info.get('host_release')!r}, not {tag}"
+        )
+    return KataRelease(tag, digest, dest, info)

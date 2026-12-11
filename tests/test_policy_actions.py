@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import importlib.util
 import json
+import re
 import sys
 import types
 from datetime import datetime, timedelta, timezone
@@ -57,6 +58,10 @@ def rendered_cc_model(
     confidential: bool = True,
     workload_count: int = 1,
     workload_name: str | None = None,
+    gpu_label: str = "h100-80g",
+    limits: tuple = (),
+    init_limits: tuple = (),
+    guest: str | None = None,
 ) -> str:
     if initdata == "":
         initdata = base64.b64encode(f"policy = '{name}'\n".encode()).decode()
@@ -64,7 +69,7 @@ def rendered_cc_model(
     for index in range(workload_count):
         labels = {
             "cohere.com/confidential-compute": "true" if confidential else "false",
-            "cohere.com/gpu": "h100-80g",
+            "cohere.com/gpu": gpu_label,
         }
         if provider is not None:
             labels["cohere.com/provider"] = provider
@@ -79,7 +84,19 @@ def rendered_cc_model(
             annotations[
                 "io.katacontainers.config.hypervisor.cc_init_data"
             ] = initdata
+        if guest is not None:
+            annotations["io.katacontainers.config.hypervisor.guest_digest"] = guest
         template_spec = {}
+        for key, containers in (
+            ("containers", limits), ("initContainers", init_limits),
+        ):
+            if containers:
+                template_spec[key] = [
+                    {"name": f"c{i}"}
+                    if limit is None
+                    else {"name": f"c{i}", "resources": {"limits": limit}}
+                    for i, limit in enumerate(containers)
+                ]
         if runtime_class is not None:
             template_spec["runtimeClassName"] = runtime_class
         documents.append(
@@ -186,16 +203,16 @@ def test_derive_provider_specific_targets_and_plain_build_commands(
     )
 
     manifest = yaml.safe_load(output.read_text())
-    assert manifest["schema_version"] == 1
+    assert manifest["schema_version"] == 2
     targets = manifest["targets"]
     assert [target["model"] for target in targets] == ["cmp-l", "cmp-l-azure"]
     assert [target["machine_type"] for target in targets] == [
         "a3-highgpu-1g",
         "Standard_NCC40ads_H100_v5",
     ]
-    assert [target["podvm_image_tag"] for target in targets] == [
-        "podvm-gcp",
-        "podvm-azure",
+    assert [target["peerpod_spec"] for target in targets] == [
+        {"podvm_image_tag": "podvm-gcp"},
+        {"podvm_image_tag": "podvm-azure"},
     ]
     assert [target["provider"] for target in targets] == ["gcp", "azure"]
     assert all(target["sources"] == [TEST_SHA] for target in targets)
@@ -300,6 +317,275 @@ def test_derive_rejects_invalid_rendered_target(model_id, kwargs, message):
         )
 
 
+GUEST_DIGEST = "sha256:" + "b" * 64
+OCI_LIMITS = {"cohere.com/cc-gpu-2": 1, "cpu": "50500m", "memory": "788736Mi"}
+
+
+def rendered_oci_model(name: str, **kwargs) -> str:
+    """A rendered OCI B200 model, which names its Kata guest by digest."""
+    return rendered_cc_model(
+        name,
+        **{
+            "provider": "oci",
+            "runtime_class": "kata-qemu-nvidia-gpu-tdx-runtime-rs",
+            "machine_type": None,
+            "image": None,
+            "gpu_label": "b200",
+            "limits": (OCI_LIMITS, None),
+            "guest": GUEST_DIGEST,
+            **kwargs,
+        },
+    )
+
+
+def test_derive_baremetal_target_from_pod_limits_and_guest_digest(
+    tmp_path, monkeypatch,
+):
+    derive = load_action(
+        "derive_manifest_oci_target",
+        ".github/actions/derive-manifest/derive.py",
+    )
+    output = tmp_path / "manifest.yaml"
+    builds = {
+        "cmp-l-cc": rendered_cc_model("cmp-l-cc"),
+        "cmp-l-azure-cc": rendered_cc_model(
+            "cmp-l-azure-cc",
+            provider="azure",
+            runtime_class="kata-remote-azure",
+            machine_type="Standard_NCC40ads_H100_v5",
+            image=AZURE_IMAGE,
+        ),
+        # Limits add up across app containers, in any quantity form.
+        "cmp-l-oci-cc": rendered_oci_model(
+            "cmp-l-oci-cc",
+            limits=(
+                None,
+                {"cohere.com/cc-gpu-4": "2", "cpu": 50, "memory": "760Gi"},
+                {"cpu": "0.5", "memory": "256Mi"},
+            ),
+        ),
+    }
+
+    run_local_derive(
+        derive, tmp_path, output, monkeypatch, listed=list(builds), builds=builds
+    )
+
+    [oci] = [
+        t for t in yaml.safe_load(output.read_text())["targets"]
+        if t["machine_type"] == "BM.GPU.B200.8"
+    ]
+    assert oci["provider"] == "oci"
+    assert oci["baremetal_spec"] == {
+        "kata_guest_digest": GUEST_DIGEST, "gpus": 8, "vcpus": 50.5,
+        "ram_gib": 760.25,
+    }
+
+    validator = load_action(
+        "validate_manifest_oci_target",
+        ".github/actions/validate-manifest/validate_manifest.py",
+    )
+    assert validator.validate_manifest(output) == []
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"guest": None}, "hypervisor.guest_digest"),
+        ({"guest": "b" * 64}, "is not sha256:<64 hex>"),
+        ({"limits": ({**OCI_LIMITS, "nvidia.com/gpu": 2},)}, "not nvidia.com/gpu"),
+        ({"limits": ({"cohere.com/cc-gpu-2": 1, "memory": "1Gi"},)},
+         "need CPU and memory limits"),
+        ({"limits": ({"cohere.com/cc-gpu-2": 1, "cpu": "1"},)},
+         "need CPU and memory limits"),
+        ({"init_limits": ({"memory": "1Gi"},)}, "init container"),
+    ],
+)
+def test_derive_rejects_invalid_baremetal_target(kwargs, message):
+    derive = load_action(
+        f"derive_manifest_invalid_oci_{message}",
+        ".github/actions/derive-manifest/derive.py",
+    )
+
+    with pytest.raises(ValueError, match=re.escape(message)):
+        derive.extract_target_fields(
+            "cmp-l-oci-cc",
+            rendered_oci_model("cmp-l-oci-cc", **kwargs),
+            derive.load_machine_types(),
+        )
+
+
+@pytest.mark.parametrize(
+    ("limits", "size"),
+    [
+        ({"cohere.com/cc-gpu-2": 1, "cpu": "50500m", "memory": "788736Mi"},
+         (2, 50.5, 770.25)),
+        ({"cohere.com/cc-gpu-1": 1, "cpu": 4, "memory": "120Gi"}, (1, 4, 120)),
+        # Memory is read to the MiB, as Kata reads it; a pod may have no GPU.
+        ({"cpu": "100m", "memory": "80G"}, (0, 0.1, 76293 / 1024)),
+    ],
+)
+def test_derive_reads_baremetal_pod_size_from_limits(limits, size):
+    derive = load_action(
+        f"derive_manifest_baremetal_size_{limits['cpu']}",
+        ".github/actions/derive-manifest/derive.py",
+    )
+
+    spec = derive.extract_target_fields(
+        "cmp-l-oci-cc",
+        rendered_oci_model("cmp-l-oci-cc", limits=(limits,)),
+        derive.load_machine_types(),
+    )["targets"][0]["baremetal_spec"]
+
+    assert (spec["gpus"], spec["vcpus"], spec["ram_gib"]) == size
+
+
+def test_derive_writes_a_target_per_baremetal_machine_type_it_fits():
+    """A bare-metal chart names no host, so every host with GPUs enough gets a
+    target, under the host's provider."""
+    derive = load_action(
+        "derive_manifest_baremetal_hosts",
+        ".github/actions/derive-manifest/derive.py",
+    )
+    host = derive.load_machine_types()["BM.GPU.B200.8"]
+    machine_types = {
+        "BM.GPU.B200.8": host,
+        "gcp-bm": {**host, "provider": "gcp"},
+        "one-gpu-bm": {**host, "gpus": 1},
+    }
+    model = rendered_oci_model(
+        "cmp-l-oci-cc", limits=({**OCI_LIMITS, "cohere.com/cc-gpu-2": 1},),
+    )
+
+    targets = derive.extract_target_fields(
+        "cmp-l-oci-cc", model, machine_types,
+    )["targets"]
+
+    assert [(t["provider"], t["machine_type"]) for t in targets] == [
+        ("oci", "BM.GPU.B200.8"), ("gcp", "gcp-bm"),
+    ]
+    # Each target has its own spec, so the manifest has no YAML aliases.
+    assert "&" not in yaml.dump(targets)
+    with pytest.raises(ValueError, match="no bare-metal machine type has"):
+        derive.extract_target_fields(
+            "cmp-l-oci-cc", model, {"one-gpu-bm": machine_types["one-gpu-bm"]},
+        )
+
+
+SPEC_BAREMETAL = {
+    "kata_guest_digest": GUEST_DIGEST, "gpus": 2, "vcpus": 50.5, "ram_gib": 770.25,
+}
+
+
+def test_manifest_schema_takes_exactly_one_spec():
+    validator = load_action(
+        "validate_manifest_one_spec",
+        ".github/actions/validate-manifest/validate_manifest.py",
+    )
+    digest = "a" * 96
+    base = {
+        "model": "cmp-l",
+        "initdata_file": f"initdata/{digest}.toml",
+        "initdata_sha384": digest,
+        "sources": [TEST_SHA],
+    }
+    oci = {**base, "provider": "oci", "machine_type": "BM.GPU.B200.8"}
+    gcp = {**base, "provider": "gcp", "machine_type": "a3-highgpu-1g"}
+    peerpod = {"podvm_image_tag": "podvm-tag"}
+
+    def errors(target: dict) -> list[str]:
+        return validator.validate_schema({"schema_version": 2, "targets": [target]})
+
+    assert errors({**oci, "baremetal_spec": SPEC_BAREMETAL}) == []
+    assert errors({**oci, "baremetal_spec": {**SPEC_BAREMETAL, "gpus": 0}}) == []
+    assert errors({**gcp, "peerpod_spec": peerpod}) == []
+    # A model is written into Rego comments, so a line break would end one.
+    for model in ("cmp-l\nallow := true", "cmp-l\n"):
+        assert errors({**gcp, "peerpod_spec": peerpod, "model": model})
+    assert errors(oci)
+    assert errors({**oci, "baremetal_spec": SPEC_BAREMETAL, "peerpod_spec": peerpod})
+
+
+@pytest.mark.parametrize(
+    "spec, message",
+    [
+        ({"peerpod_spec": {"podvm_image_tag": "t"}}, "is baremetal, so the target needs"),
+        ({"baremetal_spec": {**SPEC_BAREMETAL, "gpus": 16}}, "16 GPUs, but machine_type"),
+    ],
+)
+def test_manifest_target_must_fit_its_machine_type(tmp_path, spec, message):
+    """Both readers hold a target to its machine type: generate and merge
+    through load_manifest_targets, and validate-manifest on the committed file."""
+    contract = load_action(
+        "manifest_contract_spec_deployment",
+        ".github/actions/generate-policy/generate_policy/manifest_contract.py",
+    )
+    validator = load_action(
+        "validate_manifest_spec_deployment",
+        ".github/actions/validate-manifest/validate_manifest.py",
+    )
+    initdata = b"test"
+    digest = hashlib.sha384(initdata).hexdigest()
+    (tmp_path / "initdata").mkdir()
+    (tmp_path / "initdata" / f"{digest}.toml").write_bytes(initdata)
+    document = {"schema_version": 2, "targets": [{
+        "model": "cmp-l", "provider": "oci", "machine_type": "BM.GPU.B200.8",
+        **spec,
+        "initdata_file": f"initdata/{digest}.toml", "initdata_sha384": digest,
+        "sources": [TEST_SHA],
+    }]}
+    manifest = tmp_path / "manifest.yaml"
+    manifest.write_text(yaml.safe_dump(document))
+
+    with pytest.raises(ValueError, match=message):
+        contract.load_manifest_targets(document, contract.load_machine_types())
+    assert any(message in error for error in validator.validate_manifest(manifest))
+
+
+def test_target_hash_covers_content_but_not_bookkeeping():
+    merge = load_action(
+        "merge_manifest_hash_fields",
+        ".github/actions/merge-manifest/merge-manifest.py",
+    )
+    digest = "a" * 96
+    target = {
+        "model": "cmp-l-oci",
+        "provider": "oci",
+        "machine_type": "BM.GPU.B200.8",
+        "baremetal_spec": SPEC_BAREMETAL,
+        "initdata_file": f"initdata/{digest}.toml",
+        "initdata_sha384": digest,
+        "added": "2026-12-05",
+        "sources": [TEST_SHA],
+    }
+    same = {**target, "added": "2027-01-01", "sources": ["b" * 40]}
+    assert merge.target_hash(target) == merge.target_hash(same)
+    # As YAML reads a hand-written 770 rather than a derived 770.0.
+    whole = {**target, "baremetal_spec": {**SPEC_BAREMETAL, "ram_gib": 770.0}}
+    assert merge.target_hash(whole) == merge.target_hash(
+        {**whole, "baremetal_spec": {**SPEC_BAREMETAL, "ram_gib": 770}}
+    )
+
+    changed = [
+        {**target, "model": "other"},
+        {**target, "initdata_sha384": "b" * 96,
+         "initdata_file": f"initdata/{'b' * 96}.toml"},
+        *(
+            {**target, "baremetal_spec": {**SPEC_BAREMETAL, field: value}}
+            for field, value in (
+                ("kata_guest_digest", "sha256:" + "c" * 64), ("gpus", 0),
+                ("vcpus", 26.5), ("ram_gib", 386.25),
+            )
+        ),
+        {
+            **{k: v for k, v in target.items() if k != "baremetal_spec"},
+            "provider": "gcp", "machine_type": "a3-highgpu-1g",
+            "peerpod_spec": {"podvm_image_tag": "podvm-tag"},
+        },
+    ]
+    hashes = {merge.target_hash(t) for t in [target, *changed]}
+    assert len(hashes) == 1 + len(changed)
+
+
 @pytest.mark.parametrize(
     ("listed", "existing_models", "message"),
     [
@@ -330,14 +616,14 @@ def test_derive_rejects_invalid_catalog_layout(
     assert not output.exists()
 
 
-def test_manifest_v1_validation_boundary():
+def test_manifest_v2_validation_boundary():
     validator = load_action(
         "validate_manifest_current_schema",
         ".github/actions/validate-manifest/validate_manifest.py",
     )
     manifest_path = REPO_ROOT / "attestation-policy/policy-manifest.yaml"
 
-    assert yaml.safe_load(manifest_path.read_text())["schema_version"] == 1
+    assert yaml.safe_load(manifest_path.read_text())["schema_version"] == 2
     assert validator.validate_manifest(manifest_path) == []
     document = yaml.safe_load(manifest_path.read_text())
     document["targets"][0].pop("provider")
@@ -355,6 +641,10 @@ def test_manifest_v1_validation_boundary():
             {"schema_version": 1.0, "targets": document["targets"]}
         )
     )
+    # Readers upgrade a v1 manifest, but the committed one must be current.
+    assert validator.validate_schema(
+        {"schema_version": 1, "targets": document["targets"]}
+    ) == ["manifest schema_version is 1; expected 2"]
 
 
 def test_merge_upgrades_legacy_manifest_and_hashes_provider(tmp_path):
@@ -378,6 +668,8 @@ def test_merge_upgrades_legacy_manifest_and_hashes_provider(tmp_path):
     targets = merge.load_manifest(legacy_path, merge.load_machine_types())
     assert targets[0]["provider"] == "gcp"
     assert "ram_gib" not in targets[0]
+    assert "podvm_image_tag" not in targets[0]
+    assert targets[0]["peerpod_spec"] == {"podvm_image_tag": "podvm-tag"}
     assert merge.target_hash(targets[0]) != merge.target_hash(
         {**targets[0], "provider": "azure"}
     )
@@ -385,7 +677,7 @@ def test_merge_upgrades_legacy_manifest_and_hashes_provider(tmp_path):
     output = tmp_path / "merged.yaml"
     merge.write_manifest(output, targets)
     assert yaml.safe_load(output.read_text()) == {
-        "schema_version": 1,
+        "schema_version": 2,
         "targets": targets,
     }
 

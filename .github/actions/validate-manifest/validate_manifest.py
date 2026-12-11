@@ -23,6 +23,7 @@ from generate_policy.manifest_contract import (  # noqa: E402
     schema_version,
     target_content_hash,
     target_provider,
+    target_spec,
 )
 
 
@@ -71,6 +72,11 @@ def validate_target(
 
     if provider is None:
         return None, errors
+    try:
+        target_spec(target, machine_types[target["machine_type"]])
+    except ValueError as error:
+        errors.append(f"{label} {error}")
+        return None, errors
     normalized = {**target, "provider": provider}
     return target_content_hash(normalized), errors
 
@@ -78,9 +84,14 @@ def validate_target(
 def validate_schema(document: object) -> list[str]:
     """Return readable JSON Schema errors for a decoded YAML document."""
     try:
-        schema_version(document)
+        version = schema_version(document)
     except ValueError as error:
         return [str(error)]
+    # Readers upgrade older manifests, but the committed one must be current.
+    if version != SCHEMA_VERSION:
+        return [
+            f"manifest schema_version is {version}; expected {SCHEMA_VERSION}"
+        ]
     return schema_errors(document)
 
 

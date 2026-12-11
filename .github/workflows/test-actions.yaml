@@ -48,8 +48,9 @@ jobs:
         with:
           manifest-file: .github/workflows/test-actions/generate-policy/policy-manifest.yaml
 
-      # The manifest carries one GCP TDX target and one Azure SNP target, so
-      # each renderer has something to skip as well as something to cover.
+      # The manifest carries one GCP TDX target, one Azure SNP target and one
+      # OCI TDX target on a real Kata guest release, so each renderer has
+      # something to skip as well as something to cover.
       - name: Generate ITA policy only
         id: generate-ita
         uses: ./.github/actions/generate-policy
@@ -76,6 +77,7 @@ jobs:
           [ -z "$TRUSTEE_CPU_POLICY$TRUSTEE_GPU_POLICY" ] || die "Trustee outputs are set"
           [ "$ITA_TARGET_COUNT" = 1 ] || die "expected 1 ITA target, got '$ITA_TARGET_COUNT'"
           [ -z "$(find artifacts -type d -name azure-snp)" ] || die "measured an Azure target"
+          [ ! -e artifacts/kata ] || die "pulled a Kata release"
           [ -z "$(find generated-policies -name 'trustee_policy_*')" ] || die "wrote a Trustee policy"
           echo "ITA-only run stayed on the TDX path"
 
@@ -108,8 +110,8 @@ jobs:
           # resolves by name, since that pairing is the whole contract.
           [ "$TRUSTEE_CPU_POLICY" = "$TRUSTEE_POLICY_DIR/trustee_policy_cpu.rego" ] ||
             die "'$TRUSTEE_CPU_POLICY' is not in reported dir '$TRUSTEE_POLICY_DIR'"
-          [ "$ITA_TARGET_COUNT" = 1 ] && [ "$TRUSTEE_TARGET_COUNT" = 1 ] ||
-            die "expected one target each, got ita=$ITA_TARGET_COUNT trustee=$TRUSTEE_TARGET_COUNT"
+          [ "$ITA_TARGET_COUNT" = 1 ] && [ "$TRUSTEE_TARGET_COUNT" = 2 ] ||
+            die "expected 1 ITA and 2 Trustee targets, got ita=$ITA_TARGET_COUNT trustee=$TRUSTEE_TARGET_COUNT"
           echo "Action reported $ITA_TARGET_COUNT ITA and $TRUSTEE_TARGET_COUNT Trustee target(s)"
 
       - name: Verify generated rego structure
@@ -132,10 +134,13 @@ jobs:
               "TRUSTEE_CPU_POLICY": [
                   "azsnp_image_ok if {",
                   "azsnp.tpm.pcr04 ==",
+                  "tdx_executables_ok if {",
+                  "tdx_initdata_ok if {",
                   '"value": "v0.0.0-test"',
               ],
               "TRUSTEE_GPU_POLICY": [
-                  "accepted_gpu_driver_versions := {",
+                  "accepted_h100_driver_versions := {",
+                  '\t"620.70.06",',
                   '"value": "v0.0.0-test"',
               ],
           }
@@ -186,9 +191,9 @@ jobs:
 
           # A target appears once however many services appraise it, so each
           # count is the number of entries carrying that service's data.
-          measured = {"ita": "baseline_variants", "trustee": "azure_snp"}
-          for service, key in measured.items():
-              covered = [t for t in predicate["targets"] if t.get(key)]
+          measured = {"ita": ["baseline_variants"], "trustee": ["azure_snp", "kata_tdx"]}
+          for service, keys in measured.items():
+              covered = [t for t in predicate["targets"] if any(t.get(k) for k in keys)]
               assert predicate["target_counts"][service] == len(covered), (
                   f"{service} count disagrees with targets"
               )
@@ -208,8 +213,24 @@ jobs:
               ]
               snp = target.get("azure_snp", {})
               values += [v for k, v in snp.items() if k.startswith("pcr")]
+              values += [
+                  value
+                  for registers in target.get("kata_tdx", {}).values()
+                  for value in registers.values()
+              ]
               for value in values:
                   assert value in rego, f'{target["model"]}: {value} is in no policy or RIM'
+
+          # The bare-metal target is the live OCI E2E pod, so its registers
+          # must be the ones that TD's quote reported.
+          live_td = {
+              "mrtd": "382d7bb61e152a5cc6eb22922a4dc9d33025211e24ec199fe38d6233c39cd86bf633e3c4f6e62393cf7ce6da91069ca0",
+              "rtmr0": "8611d57e832f9d5fd9332e5ac5e3cd60b8a824c8403758e54c02ec235e283eaef4825b02f6cc50cd3ecf07d02d89bddc",
+              "rtmr1": "6dfe6c5acc2d1c1bd3c9d20c4b0587bc31d61c8c7165655cb0b072f21aaca2aea3cebd6cfec5aaf10d163d3bd80152fd",
+              "rtmr2": "608c013f01e2654e581b4eb4158004895e4ff545fe5230128365af7a07b5318cdb632d51bf39de41e060df5fc235b756",
+          }
+          [kata] = [t["kata_tdx"] for t in predicate["targets"] if t.get("kata_tdx")]
+          assert kata["oci-bm-gpu-b200-emr-c06f2"] == live_td, f"Kata TDX registers {kata}"
 
           digest = hashlib.sha256(cpu_path.read_bytes()).hexdigest()
           assert predicate["trustee_policies"]["files"][cpu_path.name] == digest, (

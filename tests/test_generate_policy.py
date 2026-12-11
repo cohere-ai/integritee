@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -20,15 +21,26 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 ACTION_ROOT = REPO_ROOT / ".github" / "actions" / "generate-policy"
 sys.path.insert(0, str(ACTION_ROOT))
 
-# The schema of machine-types.yaml. Changing the table's structure means
-# updating this set and the table; nothing else should need to name a field.
-MACHINE_TYPE_FIELDS = {"platform", "tee", "ram_gib"}
+# The schema of machine-types.yaml, by deployment, besides the optional gpu
+# (and, on bare metal, the gpus that comes with it).
+# Changing the table's structure means updating these sets and the table;
+# nothing else should need to name a field.
+MACHINE_TYPE_FIELDS = {
+    "peerpod": {"provider", "deployment", "tee", "ram_gib"},
+    "baremetal": {"provider", "deployment", "tee", "platforms"},
+}
+# cvm-measure's --platform file format, which each bare-metal platforms entry
+# follows.
+BAREMETAL_PLATFORM_FIELDS = {
+    "name", "cpuid_1_eax", "cpuid_1_edx", "phys_bits", "guest_phys_bits", "gpu_bars",
+}
 
 from generate_policy import fetch  # noqa: E402
 from generate_policy import generate  # noqa: E402
 from generate_policy import ita  # noqa: E402
 from generate_policy import manifest_contract  # noqa: E402
 from generate_policy import measure  # noqa: E402
+from generate_policy.fetch import KataRelease  # noqa: E402
 
 TEMPLATE = ita.TEMPLATE
 
@@ -56,27 +68,90 @@ def test_every_machine_type_declares_the_expected_fields():
     table = generate.load_machine_types()
     assert table, "machine-types.yaml must not be empty"
 
+    def fields(entry: dict) -> set[str]:
+        expected = set(MACHINE_TYPE_FIELDS[entry["deployment"]])
+        if "gpu" in entry:
+            expected.add("gpu")
+            if entry["deployment"] == "baremetal":
+                expected.add("gpus")
+        return expected
+
     mismatched = {
-        machine_type: sorted(set(entry) ^ MACHINE_TYPE_FIELDS)
+        machine_type: sorted(set(entry) ^ fields(entry))
         for machine_type, entry in table.items()
-        if set(entry) != MACHINE_TYPE_FIELDS
+        if set(entry) != fields(entry)
     }
     assert not mismatched, (
-        f"machine-types.yaml entries disagree with the expected schema "
-        f"{sorted(MACHINE_TYPE_FIELDS)}: {mismatched}"
+        f"machine-types.yaml entries disagree with the expected schema: "
+        f"{mismatched}"
+    )
+    assert all(
+        set(platform) == BAREMETAL_PLATFORM_FIELDS
+        for entry in table.values()
+        for platform in entry.get("platforms", [])
     )
 
 
-def test_manifest_contract_v0_v1_boundary():
-    assert manifest_contract.SCHEMA_VERSION == 1
-    for version in (None, 2):
+def _kata_config(tmp_path, base: str, drop_in: str = "") -> Path:
+    config = tmp_path / "configuration.toml"
+    config.write_text(base)
+    if drop_in:
+        (tmp_path / "config.d").mkdir()
+        (tmp_path / "config.d" / "50-test.toml").write_text(drop_in)
+    return config
+
+
+KATA_SIZING = """
+[hypervisor.qemu]
+overhead_vcpus = 0.5
+overhead_memory = 512
+[runtime]
+static_sandbox_resource_mgmt = true
+"""
+
+
+@pytest.mark.parametrize(
+    "vcpus, ram_gib, expected",
+    [
+        # Captured on OCI: limits 50500m / 788736Mi gave -smp 51 -m 789248M.
+        (50.5, 770.25, (51, 789248)),
+        # vCPUs round up, to at least one; memory rounds up to an even MiB.
+        (4, 120, (5, 123392)),
+        (0.1, 76293 / 1024, (1, 76806)),
+    ],
+)
+def test_kata_vm_size_adds_kata_overheads(tmp_path, vcpus, ram_gib, expected):
+    config = _kata_config(tmp_path, KATA_SIZING)
+    assert measure.kata_vm_size(config, vcpus, ram_gib) == expected
+
+
+def test_kata_vm_size_reads_the_overheads_through_drop_ins(tmp_path):
+    config = _kata_config(
+        tmp_path, KATA_SIZING, "[hypervisor.qemu]\noverhead_vcpus = 1.0\n",
+    )
+    assert measure.kata_vm_size(config, 50.5, 770.25) == (52, 789248)
+
+
+def test_kata_vm_size_needs_static_sizing(tmp_path):
+    config = _kata_config(tmp_path, KATA_SIZING.replace("true", "false"))
+    with pytest.raises(ValueError, match="static_sandbox_resource_mgmt"):
+        measure.kata_vm_size(config, 50.5, 770.25)
+
+
+def test_manifest_contract_version_boundaries():
+    assert manifest_contract.SCHEMA_VERSION == 2
+    for version in (None, 3, 1.0, True):
         with pytest.raises(ValueError, match="unsupported manifest schema_version"):
             manifest_contract.schema_version(
                 {"schema_version": version, "targets": []}
             )
+    assert manifest_contract.schema_version({"targets": []}) == 0
+    assert manifest_contract.schema_version(
+        {"schema_version": 1, "targets": []}
+    ) == 1
     with pytest.raises(ValueError, match="'sources' is a required property"):
         manifest_contract.manifest_targets(
-            {"schema_version": 1, "targets": [{"model": "cmp-l"}]}
+            {"schema_version": 2, "targets": [{"model": "cmp-l"}]}
         )
 
     machine_types = manifest_contract.load_machine_types()
@@ -85,10 +160,9 @@ def test_manifest_contract_v0_v1_boundary():
     assert manifest_contract.target_provider(
         legacy_target, machine_types, 0
     ) == "gcp"
-    with pytest.raises(ValueError, match="provider is required"):
-        manifest_contract.target_provider(
-            legacy_target, machine_types, manifest_contract.SCHEMA_VERSION
-        )
+    for version in (1, manifest_contract.SCHEMA_VERSION):
+        with pytest.raises(ValueError, match="provider is required"):
+            manifest_contract.target_provider(legacy_target, machine_types, version)
     with pytest.raises(ValueError, match="does not match"):
         manifest_contract.target_provider(
             {**legacy_target, "provider": "azure"},
@@ -432,7 +506,8 @@ def _unsupported_machine_type() -> str:
     return next(
         machine_type
         for machine_type, entry in generate.load_machine_types().items()
-        if (entry["platform"], entry["tee"]) not in ita.SUPPORTED_PLATFORMS
+        if (entry["provider"], entry["deployment"], entry["tee"])
+        not in ita.SUPPORTED_PLATFORMS
     )
 
 
@@ -1184,8 +1259,8 @@ class _StubRenderer:
     def policy_files(self) -> list[Path]:
         return [self.output_dir / f"{self.name}.rego"]
 
-    def cannot_appraise(self, provider: str, machine: dict) -> str | None:
-        self.considered_providers.append(provider)
+    def cannot_appraise(self, machine: dict) -> str | None:
+        self.considered_providers.append(machine["provider"])
         if self.tee is None or machine["tee"] == self.tee:
             return None
         return f"{self.name} appraises {self.tee}, not {machine['tee']}"
@@ -1268,6 +1343,7 @@ def test_each_renderer_sees_only_what_it_appraises(
         "::notice::Skipping cmp-l-snp: tdx appraises tdx"
         in capsys.readouterr().out
     )
+
 
 
 def test_a_run_covering_nothing_fails(tmp_path, capsys):
@@ -1359,3 +1435,202 @@ def test_policy_output_dir_is_workspace_relative(monkeypatch):
 
     assert not output_dir.is_absolute()
     assert "github/workspace" not in str(output_dir)
+
+
+# Kata host and guest releases.
+
+
+GUEST_SIGNER = (
+    "https://github.com/cohere-ai/kata-containers/.github/workflows/"
+    "cohere-kata-guest-release.yaml@refs/tags/kata-guest-v4.4.0-cohere.1"
+)
+
+
+HOST_SIGNER = (
+    "https://github.com/cohere-ai/kata-containers/.github/workflows/"
+    "cohere-kata-host-release.yaml@refs/tags/"
+)
+HOST_DIGEST = "sha256:" + "c" * 64
+
+
+def _fake_kata_registry(monkeypatch, signer: str, release_file: tuple[str, str]):
+    """Stand in for gh and oras on one Kata release: gh verifies it as signed
+    by signer, oras resolves its tag to HOST_DIGEST and pulls release_file."""
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command)
+        stdout = ""
+        if command[0] == "gh":
+            stdout = json.dumps([{"verificationResult": {"signature": {
+                "certificate": {"subjectAlternativeName": signer}}}}])
+        elif command[:2] == ["oras", "resolve"]:
+            stdout = HOST_DIGEST + "\n"
+        elif command[:2] == ["oras", "pull"]:
+            out = Path(command[command.index("-o") + 1])
+            out.mkdir(parents=True)
+            (out / release_file[0]).write_text(release_file[1])
+        return subprocess.CompletedProcess(command, 0, stdout, "")
+
+    monkeypatch.setattr(fetch.subprocess, "run", run)
+    return calls
+
+
+def test_kata_guest_tag_comes_from_its_signer(tmp_path, monkeypatch):
+    """The pod names only a digest, so the release tag is the signer's."""
+    calls = _fake_kata_registry(
+        monkeypatch, GUEST_SIGNER, ("guest.json", '{"host_release": "kata-host-v1"}'),
+    )
+
+    guest = fetch.fetch_kata_guest("sha256:" + "a" * 64, tmp_path / "guest")
+
+    assert guest.tag == "kata-guest-v4.4.0-cohere.1"
+    assert guest.dir == tmp_path / "guest" / ("a" * 64)
+    assert guest.info == {"host_release": "kata-host-v1"}
+    gh = calls[0]
+    assert gh[gh.index("--cert-identity-regex") + 1] == fetch.KATA_GUEST_SIGNER
+    assert "--deny-self-hosted-runners" in gh
+    # The identity gh is told to require refuses anything but a release tag.
+    assert re.fullmatch(fetch.KATA_GUEST_SIGNER, GUEST_SIGNER)
+    assert not re.fullmatch(
+        fetch.KATA_GUEST_SIGNER, GUEST_SIGNER.replace("tags/kata-guest-v", "heads/v")
+    )
+
+
+HOST_JSON = ("host.json", '{"host_release": "kata-host-v1"}')
+
+
+def test_kata_host_is_kept_by_digest(tmp_path, monkeypatch):
+    """A guest names its host by tag, and the host is kept by digest."""
+    _fake_kata_registry(monkeypatch, HOST_SIGNER + "kata-host-v1", HOST_JSON)
+
+    host = fetch.fetch_kata_host("kata-host-v1", tmp_path / "host")
+
+    assert (host.tag, host.digest) == ("kata-host-v1", HOST_DIGEST)
+    assert host.dir == tmp_path / "host" / ("c" * 64)
+
+
+@pytest.mark.parametrize(
+    "signed_on, error",
+    [
+        ("kata-host-v2", "signed on kata-host-v2, not kata-host-v1"),
+        # Not a release tag, so the signer's identity does not match at all.
+        ("v1", "expected one release tag"),
+    ],
+)
+def test_kata_host_must_be_signed_on_the_tag_it_is_named_by(
+    tmp_path, monkeypatch, signed_on, error,
+):
+    _fake_kata_registry(monkeypatch, HOST_SIGNER + signed_on, HOST_JSON)
+
+    with pytest.raises(ValueError, match=error):
+        fetch.fetch_kata_host("kata-host-v1", tmp_path / "host")
+
+
+CONFIG = "/opt/kata/share/defaults/kata-containers/runtimes/rt/configuration-rt.toml"
+GUESTS = "/opt/kata/share/kata-containers/guests"
+
+
+def _kata_host(tmp_path: Path) -> KataRelease:
+    config = tmp_path / "host" / "root" / CONFIG.lstrip("/")
+    (config.parent / "config.d").mkdir(parents=True)
+    config.write_text("[hypervisor.qemu]\n")
+    (config.parent / "config.d" / "50-cohere.toml").write_text("")
+    return KataRelease("kata-host-v1", "sha256:h", tmp_path / "host", {
+        "host_release": "kata-host-v1",
+        "config_path": CONFIG,
+        "guest_install_root": GUESTS,
+    })
+
+
+def _kata_guest(tmp_path: Path, name: str, **info) -> KataRelease:
+    guest_dir = tmp_path / name
+    guest_dir.mkdir()
+    for file in ("vmlinuz", "60-guest.toml", "guest.json"):
+        (guest_dir / file).write_text(name)
+    guest_id = info.pop("guest_id", hashlib.sha256(name.encode()).hexdigest())
+    return KataRelease(f"kata-guest-{name}", f"sha256:{name}", guest_dir, {
+        "host_release": "kata-host-v1",
+        "guest_id": guest_id,
+        "install_dir": f"{GUESTS}/{guest_id}",
+        "config_d": str(Path(CONFIG).parent / "config.d"),
+        "drop_in": "60-guest.toml",
+        **info,
+    })
+
+
+def _context(tmp_path, monkeypatch, guests: list[KataRelease]):
+    host = _kata_host(tmp_path)
+    by_digest = {guest.digest: guest for guest in guests}
+    hosts_fetched = []
+    monkeypatch.setattr(
+        generate, "fetch_kata_guest", lambda digest, dest: by_digest[digest]
+    )
+    monkeypatch.setattr(
+        generate, "fetch_kata_host",
+        lambda tag, dest: hosts_fetched.append(tag) or host,
+    )
+    context = generate.GenerationContext(
+        manifest_file=tmp_path / "manifest.yaml",
+        podvm_image="unused",
+        artifacts_dir=tmp_path / "artifacts",
+    )
+    return context, hosts_fetched
+
+
+def test_kata_guests_share_their_host_without_mixing(tmp_path, monkeypatch):
+    first, second = _kata_guest(tmp_path, "g1"), _kata_guest(tmp_path, "g2")
+    context, hosts_fetched = _context(tmp_path, monkeypatch, [first, second])
+
+    trees = [context.get_kata_tree(g.digest) for g in (first, second, first)]
+
+    assert hosts_fetched == ["kata-host-v1"]
+    assert trees[0] is trees[2]
+    for tree, guest in zip(trees, (first, second)):
+        name = guest.dir.name
+        installed = (
+            tree.kata_dir / "share" / "kata-containers" / "guests"
+            / guest.info["guest_id"]
+        )
+        assert sorted(p.name for p in installed.iterdir()) == ["vmlinuz"]
+        assert tree.kata_config.name == "configuration-rt.toml"
+        config_d = tree.kata_config.parent / "config.d"
+        assert sorted(p.name for p in config_d.iterdir()) == [
+            "50-cohere.toml", "60-guest.toml",
+        ]
+        assert (config_d / "60-guest.toml").read_text() == name
+
+
+@pytest.mark.parametrize(
+    "info, message",
+    [
+        # Lexically under the guest root, but resolving outside it.
+        ({"install_dir": f"{GUESTS}/../../../etc"}, "is not its guest_id"),
+        ({"drop_in": "../60-guest.toml"}, "is not a file name"),
+        ({"config_d": "/opt/kata/other/config.d"}, "config.d"),
+    ],
+)
+def test_a_kata_guest_must_fit_its_host(tmp_path, monkeypatch, info, message):
+    guest = _kata_guest(tmp_path, "g1", **info)
+    context, _ = _context(tmp_path, monkeypatch, [guest])
+
+    with pytest.raises(ValueError, match=message):
+        context.get_kata_tree(guest.digest)
+
+
+
+@pytest.mark.parametrize(
+    "machine, appraisable",
+    [
+        ({"provider": "gcp", "deployment": "peerpod", "tee": "tdx"}, True),
+        ({"provider": "gcp", "deployment": "baremetal", "tee": "tdx"}, False),
+        ({"provider": "oci", "deployment": "baremetal", "tee": "tdx"}, False),
+        ({"provider": "azure", "deployment": "peerpod", "tee": "azsnp"}, False),
+    ],
+)
+def test_ita_appraises_only_gcp_tdx_peer_pods(machine, appraisable):
+    reason = ita.ItaRenderer(
+        baselines_repo="owner/baselines", output_dir=Path("/nonexistent"),
+    ).cannot_appraise(machine)
+
+    assert (reason is None) is appraisable
