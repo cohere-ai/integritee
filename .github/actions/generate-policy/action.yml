@@ -21,7 +21,7 @@ inputs:
     description: "Release version the Trustee policies report in every appraisal and the ITA release RIM records, left out when unset"
     required: false
   ita-last-rims-file:
-    description: "The last release's ita_rims.json; RTMR3s stay in the RIM they were in, and without it they are packed afresh"
+    description: "The last release's ita_rims.json; GCP RTMR3s and Kata MRCONFIGIDs stay in the RIM they were in, and without it they are packed afresh"
     required: false
   ita-rim-namespace:
     description: "ITA RIM name prefix the policy reads and the RIMs are named under, required with ITA. Releases use public.cohere.v1; any other caller that uploads its RIMs must pass its own (e.g. cohere_testing.r<run_id>_<attempt>)"

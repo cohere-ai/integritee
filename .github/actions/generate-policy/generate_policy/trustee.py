@@ -18,25 +18,23 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import tomllib
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .fetch import KataRelease
 from .generate import (
+    KATA_TDX_REGISTERS,
     GenerationContext,
     PodVMArtifact,
     RenderResult,
     ResolvedTarget,
     resolve_nvidia_driver_versions,
     to_nvat_driver_version,
+    validate_tdx_register,
 )
 from .measure import (
     compute_azure_snp_pcrs,
     compute_initdata_pcr8,
-    compute_kata_tdx_measurements,
-    kata_vm_size,
 )
 
 CPU_TEMPLATE = Path(__file__).parent / "trustee-cpu-template.rego"
@@ -107,19 +105,14 @@ GPU_PLACEHOLDERS = (
 # The cvm-measure registers a Kata TD's executables block asserts, and what
 # the tdx verifier names each under quote.body. MRCONFIGID is left out: it is
 # the initdata digest, asserted through init_data claim promoted by Trustee.
-TDX_REGISTERS = {
-    "mrtd": "mr_td",
-    "rtmr0": "rtmr_0",
-    "rtmr1": "rtmr_1",
-    "rtmr2": "rtmr_2",
-}
+TDX_REGISTER_CLAIMS = dict(
+    zip(KATA_TDX_REGISTERS, ("mr_td", "rtmr_0", "rtmr_1", "rtmr_2"), strict=True)
+)
 
 # Azure vTPM PCRs are SHA-256, so 64 hex characters. Never confuse these with
 # the SNP report's launch measurement, which is base64 of 48 bytes: SEV-SNP
 # has no PCRs.
 PCR_RE = re.compile(r"^[0-9a-f]{64}$")
-# TDX registers are SHA-384, so 96 hex characters.
-TDX_REGISTER_RE = re.compile(r"^[0-9a-f]{96}$")
 
 def empty_policy_header(covered: str) -> str:
     """Say so in the file itself, since an inert policy is easy to miss."""
@@ -133,12 +126,6 @@ def empty_policy_header(covered: str) -> str:
 def validate_pcr_hex(field_name: str, value: object) -> str:
     if not isinstance(value, str) or not PCR_RE.fullmatch(value):
         raise ValueError(f"invalid or missing Azure vTPM PCR: {field_name}")
-    return value
-
-
-def validate_tdx_register(field_name: str, value: object) -> str:
-    if not isinstance(value, str) or not TDX_REGISTER_RE.fullmatch(value):
-        raise ValueError(f"invalid or missing TDX register: {field_name}")
     return value
 
 
@@ -198,7 +185,7 @@ def generate_tdx_executables_block(label: str, registers: dict) -> str:
     device layout, so split rules would admit combinations never booted.
     """
     lines = [f"# {label}", "tdx_executables_ok if {"]
-    for source, claim in TDX_REGISTERS.items():
+    for source, claim in TDX_REGISTER_CLAIMS.items():
         value = validate_tdx_register(source, registers.get(source))
         lines.append(f"\ttdx.quote.body.{claim} == {json.dumps(value)}")
     lines.append("}")
@@ -321,11 +308,6 @@ class TrusteeRenderer:
     _image_pcrs: dict[str, dict] = field(
         default_factory=dict, init=False, repr=False
     )
-    # Per-run cache of Kata TDX registers by (guest digest, machine type, VM
-    # size, platform variant), which are all that determine them.
-    _kata_registers: dict[tuple, dict] = field(
-        default_factory=dict, init=False, repr=False
-    )
 
     @property
     def cpu_policy_file(self) -> Path:
@@ -373,9 +355,7 @@ class TrusteeRenderer:
                 (resolved.machine["deployment"], resolved.machine["tee"])
             ]
             if attester == TDX:
-                variants, entry, guest = self._measure_kata_target(
-                    resolved, context
-                )
+                variants, entry, guest = context.measure_kata_target(resolved)
                 predicate_targets[resolved.index] = entry
                 if gpu is not None and entry["kata_vm"]["gpus"]:
                     driver_versions[gpu].add(to_nvat_driver_version(
@@ -458,90 +438,6 @@ class TrusteeRenderer:
             predicate_targets=predicate_targets,
             predicate_metadata={"trustee_policies": self._describe_policies()},
         )
-
-    def _measure_kata_target(
-        self,
-        resolved: ResolvedTarget,
-        context: GenerationContext,
-    ) -> tuple[dict[str, dict], dict, KataRelease]:
-        """Measure a Kata TDX target on each of its machine type's platforms.
-
-        Kata sizes the VM from the target's GPUs, vCPUs and memory, plus the
-        overheads in the host release's config, so results are shared by every
-        target on the same guest, machine type and VM size. MRCONFIGID is not
-        measured: Kata sets it to the initdata digest, which for a sha384
-        initdata is the target's initdata_sha384.
-        """
-        target, machine = resolved.target, resolved.machine
-        print(f"\n{'=' * 60}")
-        print(f"Target {resolved.index}: {target['model']}")
-        print(f"{'=' * 60}")
-
-        initdata = context.get_initdata(target)
-        algorithm = tomllib.loads(initdata.decode()).get("algorithm")
-        if algorithm != "sha384":
-            raise ValueError(
-                f"{target['model']}: initdata declares algorithm "
-                f"{algorithm!r}, so MRCONFIGID is not its SHA-384"
-            )
-        spec = target["baremetal_spec"]
-        gpus = spec["gpus"]
-        tree = context.get_kata_tree(spec["kata_guest_digest"])
-        vcpus, ram_mib = kata_vm_size(
-            tree.kata_config, spec["vcpus"], spec["ram_gib"],
-        )
-
-        variants: dict[str, dict] = {}
-        for platform in machine["platforms"]:
-            key = (
-                tree.guest.digest, target["machine_type"], gpus, vcpus,
-                ram_mib, platform["name"],
-            )
-            registers = self._kata_registers.get(key)
-            if registers is None:
-                kata = context.artifacts_dir / "kata"
-                platform_file = kata / "platforms" / f"{platform['name']}.json"
-                platform_file.parent.mkdir(parents=True, exist_ok=True)
-                platform_file.write_text(json.dumps(platform, indent=2) + "\n")
-                measured = compute_kata_tdx_measurements(
-                    kata_config=tree.kata_config,
-                    kata_dir=tree.kata_dir,
-                    platform_file=platform_file,
-                    vcpus=vcpus,
-                    ram_mib=ram_mib,
-                    gpus=gpus,
-                    output_dir=kata / "measurements" / "-".join(
-                        [
-                            tree.guest.digest.removeprefix("sha256:")[:12],
-                            *map(str, key[1:]),
-                        ]
-                    ),
-                )
-                registers = {
-                    name: validate_tdx_register(name, measured.get(name))
-                    for name in TDX_REGISTERS
-                }
-                self._kata_registers[key] = registers
-            else:
-                print(
-                    f"  Reusing Kata TDX registers for {key[1]} with {gpus} "
-                    f"GPUs, {vcpus} vCPUs and {ram_mib} MiB on {key[5]}"
-                )
-            variants[platform["name"]] = registers
-
-        return variants, {
-            **target,
-            **machine,
-            "kata_vm": {"gpus": gpus, "vcpus": vcpus, "ram_mib": ram_mib},
-            "kata_host": {
-                "release": tree.host.tag, "digest": tree.host.digest,
-            },
-            "kata_guest": {
-                "release": tree.guest.tag, "digest": tree.guest.digest,
-            },
-            "initdata_hash": target["initdata_sha384"],
-            "kata_tdx": variants,
-        }, tree.guest
 
     def _describe_policies(self) -> dict:
         """What the signed predicate records about this pair of policies.
