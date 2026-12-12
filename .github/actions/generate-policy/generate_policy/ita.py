@@ -1,4 +1,5 @@
-"""The ITA renderer: Intel TDX targets measured with cvm-measure tdx.
+"""The ITA renderer: GCP TDX peer pods measured with cvm-measure tdx, and Kata
+TDX bare metal measured with cvm-measure kata-tdx.
 
 Everything narrower than the shared pipeline lives here: the TDX evidence
 filter, the versioned baseline and OVMF firmware fetches that only a GCP
@@ -20,10 +21,13 @@ from pathlib import Path
 
 from .fetch import fetch_baseline_variants, fetch_firmware
 from .generate import (
+    KATA_TDX_REGISTERS,
     GenerationContext,
     RenderResult,
     ResolvedTarget,
     resolve_nvidia_driver_versions,
+    to_nvat_driver_version,
+    validate_tdx_register,
 )
 from .measure import compute_initdata_rtmr3, compute_tdx_measurements
 
@@ -39,7 +43,8 @@ RIMS_FILE = "ita_rims.json"
 
 NONCE_PLACEHOLDER = "${POLICY_NONCE}"
 RIM_NAMESPACE_PLACEHOLDER = "${RIM_NAMESPACE}"
-RTMR3_RIM_NAMES_PLACEHOLDER = "${RTMR3_RIM_NAMES}"
+GCP_RTMR3_RIM_NAMES_PLACEHOLDER = "${GCP_RTMR3_RIM_NAMES}"
+KATA_MRCONFIGID_RIM_NAMES_PLACEHOLDER = "${KATA_MRCONFIGID_RIM_NAMES}"
 POLICY_ID_PLACEHOLDER = "${POLICY_ID}"
 POLICY_HASH_PLACEHOLDER = "${POLICY_HASH}"
 
@@ -56,28 +61,26 @@ RIM_DIR_NAME = "ita-rims"
 RIM_SEGMENT_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 RIM_NAME_MAX_LENGTH = 128
 RIM_NAME_MAX_SEGMENTS = 10
-# update_rtmr3_rims names RTMR3 RIMs s000..sNNN and relies on that ordering.
-RTMR3_SHORT_NAME_RE = re.compile(r"^s\d{3}$")
+# update_shard_rims names shards s000..sNNN and relies on that ordering.
+SHARD_NAME_RE = re.compile(r"^s\d{3}$")
 
 # ITA's CSP RIM catalog currently provides MRTD values only. MRTD is verified
-# by the template's mrtd_matches_csp_rim rule; RTMR0 is no longer pinned.
-# RTMR1/RTMR2 pairs are accepted through the platform RIM.
-PLATFORM_FIELDS = ["rtmr1", "rtmr2"]
+# by the template's gcp_mrtd_matches_csp_rim rule; RTMR0 is no longer pinned.
+# RTMR1/RTMR2 pairs are accepted through the GCP platform RIM.
+GCP_PLATFORM_FIELDS = ["rtmr1", "rtmr2"]
 # TDX measurements are SHA-384 digests.
 MEASUREMENT_HEX_DIGITS = 96
-MEASUREMENT_RE = re.compile(rf"^[0-9a-f]{{{MEASUREMENT_HEX_DIGITS}}}$")
 
-# The machine types ITA can appraise with this renderer, by (provider,
-# deployment, tee). Its firmware and baseline inputs describe GCP TDX peer
-# pods specifically, so another platform using TDX, bare metal included, must
-# not be measured through this path.
-SUPPORTED_PLATFORMS = frozenset({("gcp", "peerpod", "tdx")})
+# The machine types ITA can appraise. GCP TDX peer pods, by (provider,
+# deployment, tee): the firmware and baseline inputs describe GCP
+# specifically. Kata TDX bare metal, by (deployment, tee), on any provider:
+# cvm-measure kata-tdx reads the host from the machine type's platforms.
+GCP_PLATFORM = ("gcp", "peerpod", "tdx")
+KATA_PLATFORM = ("baremetal", "tdx")
 
-
-def validate_measurement(field: str, value: object) -> str:
-    if not isinstance(value, str) or not MEASUREMENT_RE.fullmatch(value):
-        raise ValueError(f"invalid or missing TDX measurement: {field}")
-    return value
+# Each branch's RIMs sit under its own prefix in the namespace.
+GCP_RIMS = "gcp"
+KATA_RIMS = "kata"
 
 
 def validate_rim_name(name: str) -> str:
@@ -91,17 +94,17 @@ def validate_rim_name(name: str) -> str:
     return name
 
 
-def generate_rtmr3_rim_names_block(names: Iterable[str]) -> str:
-    """Emit the RTMR3 RIMs the policy reads as a rule-local set.
+def generate_rim_names_block(variable: str, names: Iterable[str]) -> str:
+    """Emit the shards the policy reads under one prefix as a rule-local set.
 
     Listing them bounds the prefix import: a RIM under the prefix that is not
     listed is never read, and a listed name with no RIM matches nothing.
     """
     names = [validate_rim_name(name) for name in names]
     if not names:
-        return "    rtmr3_rim_names := {}"
+        return f"    {variable} := {{}}"
     entries = ",\n".join(f"        {json.dumps(name)}" for name in names)
-    return "\n".join(["    rtmr3_rim_names := {", entries, "    }"])
+    return "\n".join([f"    {variable} := {{", entries, "    }"])
 
 
 def generate_nonce_rule() -> str:
@@ -111,11 +114,13 @@ def generate_nonce_rule() -> str:
 
 # ITA rejects RIM content over 20480 bytes, counted as rim_bytes produces them.
 RIM_MAX_BYTES = 20 * 1024
-RTMR3_BYTES = MEASUREMENT_HEX_DIGITS + len('"", ')
-# Number of RTMR3s per RIM.
-RTMR3_RIM_CAPACITY = (
-    RIM_MAX_BYTES - len('{"rtmr3": []}')
-) // RTMR3_BYTES
+SHARD_VALUE_BYTES = MEASUREMENT_HEX_DIGITS + len('"", ')
+# The fields whose values are sharded across RIMs.
+SHARD_FIELDS = ("rtmr3", "mrconfigid")
+# Number of values per shard, sized so any field's shard fits.
+SHARD_RIM_CAPACITY = (
+    RIM_MAX_BYTES - max(len(json.dumps({field: []})) for field in SHARD_FIELDS)
+) // SHARD_VALUE_BYTES
 
 
 def rim_bytes(content: dict) -> bytes:
@@ -153,44 +158,42 @@ def rims_document(rims: Mapping[str, dict]) -> dict:
     return document
 
 
-def last_rtmr3_rims(document: Mapping, rim_namespace: str) -> dict[str, dict]:
-    """The RTMR3 RIMs in a rims_document, by name; none if it has no RTMR3
-    RIMs under rim_namespace."""
+def last_shard_rims(document: Mapping, prefix: str) -> dict[str, dict]:
+    """The shards in a rims_document under prefix, by name; none if it has
+    none there."""
     node = document
-    for part in f"{rim_namespace}.rtmr3".split("."):
+    for part in prefix.split("."):
         node = node.get(part, {})
-    bad = [s for s in node if not RTMR3_SHORT_NAME_RE.fullmatch(s)]
+    bad = [s for s in node if not SHARD_NAME_RE.fullmatch(s)]
     if bad:
-        raise ValueError(f"unexpected RTMR3 RIM names: {bad}")
-    return {
-        f"{rim_namespace}.rtmr3.{short}": rim for short, rim in node.items()
-    }
+        raise ValueError(f"unexpected RIM names under {prefix}: {bad}")
+    return {f"{prefix}.{short}": rim for short, rim in node.items()}
 
 
-def update_rtmr3_rims(
-    last_rtmr3_rims: Mapping[str, dict],
-    rtmr3_values: list[str],
-    rim_namespace: str,
+def update_shard_rims(
+    last_shard_rims: Mapping[str, dict],
+    values: list[str],
+    prefix: str,
+    field: str,
 ) -> dict[str, dict]:
-    """Return this release's RTMR3 RIMs, {name: {"rtmr3": [...]}}.
+    """Return this release's shards under prefix, {name: {field: [...]}}.
 
-    last_rtmr3_rims: the last release's RTMR3 RIMs, in the same shape, or {}
-        without one.
-    rtmr3_values: every RTMR3 this release accepts, oldest target first.
+    last_shard_rims: the last release's shards under prefix, in the same
+        shape, or {} without one.
+    values: every value this release accepts, oldest target first.
 
     A value never moves between RIMs, so ITA can apply a release's writes in
     any order without rejecting one that both releases accept.
     """
-    prefix = f"{rim_namespace}.rtmr3."
     last_shards = {
-        name.removeprefix(prefix): set(rim["rtmr3"])
-        for name, rim in last_rtmr3_rims.items()
+        name.removeprefix(f"{prefix}."): set(rim[field])
+        for name, rim in last_shard_rims.items()
     }
 
     # 1. Prune: drop values this release no longer accepts. The shards that
     #    lost one are modified, so ITA rewrites them anyway.
     shards = {
-        name: shard & set(rtmr3_values) for name, shard in last_shards.items()
+        name: shard & set(values) for name, shard in last_shards.items()
     }
     modified = {name for name in shards if shards[name] != last_shards[name]}
 
@@ -200,11 +203,11 @@ def update_rtmr3_rims(
     fill_order = sorted(
         shards, key=lambda n: (n not in modified, len(shards[n]), n)
     )
-    for value in rtmr3_values:
+    for value in values:
         if value in kept:
             continue
         name = next(
-            (n for n in fill_order if len(shards[n]) < RTMR3_RIM_CAPACITY),
+            (n for n in fill_order if len(shards[n]) < SHARD_RIM_CAPACITY),
             None,
         )
         if name is None:
@@ -219,32 +222,61 @@ def update_rtmr3_rims(
         del shards[max(shards)]
 
     return {
-        validate_rim_name(prefix + name): {"rtmr3": sorted(shard)}
+        validate_rim_name(f"{prefix}.{name}"): {field: sorted(shard)}
         for name, shard in sorted(shards.items())
     }
 
 
-def platform_rim(
+def gcp_platform_rim(
     platform_measurements: Iterable[Mapping[str, str]],
     driver_versions: Iterable[str],
     max_bytes: int = RIM_MAX_BYTES,
 ) -> dict:
-    """The platform RIM: accepted RTMR1/RTMR2 pairs and GPU driver versions.
+    """The GCP platform RIM: accepted RTMR1/RTMR2 pairs and GPU driver versions.
 
     RTMR1 and RTMR2 are only accepted together, so they stay one entry; driver
     versions are accepted with any pair.
     """
     pairs = sorted({
         tuple(
-            validate_measurement(field, measurements.get(field))
-            for field in PLATFORM_FIELDS
+            validate_tdx_register(field, measurements.get(field))
+            for field in GCP_PLATFORM_FIELDS
         )
         for measurements in platform_measurements
     })
-    rim = {
-        "rtmr1_rtmr2": [dict(zip(PLATFORM_FIELDS, pair)) for pair in pairs],
+    return _fitting_rim({
+        "rtmr1_rtmr2": [dict(zip(GCP_PLATFORM_FIELDS, pair)) for pair in pairs],
         "nvidia_driver_versions": sorted(set(driver_versions)),
-    }
+    }, max_bytes)
+
+
+def kata_platform_rim(
+    registers: Iterable[Mapping[str, str]],
+    driver_versions: Iterable[str],
+    max_bytes: int = RIM_MAX_BYTES,
+) -> dict:
+    """The Kata platform RIM: accepted MRTD/RTMR0/RTMR1/RTMR2 sets and GPU
+    driver versions.
+
+    RTMR0 depends on the guest, the VM size and the host, so the four are only
+    accepted together; driver versions are accepted with any set.
+    """
+    entries = sorted({
+        tuple(
+            validate_tdx_register(field, measured.get(field))
+            for field in KATA_TDX_REGISTERS
+        )
+        for measured in registers
+    })
+    return _fitting_rim({
+        "mrtd_rtmr0_rtmr1_rtmr2": [
+            dict(zip(KATA_TDX_REGISTERS, entry)) for entry in entries
+        ],
+        "nvidia_driver_versions": sorted(set(driver_versions)),
+    }, max_bytes)
+
+
+def _fitting_rim(rim: dict, max_bytes: int) -> dict:
     if len(rim_bytes(rim)) > max_bytes:
         raise ValueError(f"platform RIM exceeds {max_bytes} bytes")
     return rim
@@ -265,33 +297,56 @@ def _render_template(
     output_path.write_text(policy)
 
 
+def gcp_rtmr3_prefix(rim_namespace: str) -> str:
+    return f"{rim_namespace}.{GCP_RIMS}.rtmr3"
+
+
+def kata_mrconfigid_prefix(rim_namespace: str) -> str:
+    return f"{rim_namespace}.{KATA_RIMS}.mrconfigid"
+
+
+def shard_short_names(prefix: str, rim_names: Iterable[str]) -> list[str]:
+    """The shards among rim_names under prefix, without the prefix."""
+    return [
+        name.removeprefix(f"{prefix}.")
+        for name in rim_names
+        if name.startswith(f"{prefix}.")
+    ]
+
+
 def _rim_replacements(
     rim_namespace: str,
-    rtmr3_rim_names: Iterable[str],
+    rim_names: Iterable[str],
 ) -> dict[str, str]:
+    rim_names = [validate_rim_name(name) for name in rim_names]
     return {
         RIM_NAMESPACE_PLACEHOLDER: validate_rim_name(rim_namespace),
-        RTMR3_RIM_NAMES_PLACEHOLDER: generate_rtmr3_rim_names_block(
-            rtmr3_rim_names
+        GCP_RTMR3_RIM_NAMES_PLACEHOLDER: generate_rim_names_block(
+            "gcp_rtmr3_rim_names",
+            shard_short_names(gcp_rtmr3_prefix(rim_namespace), rim_names),
+        ),
+        KATA_MRCONFIGID_RIM_NAMES_PLACEHOLDER: generate_rim_names_block(
+            "kata_mrconfigid_rim_names",
+            shard_short_names(kata_mrconfigid_prefix(rim_namespace), rim_names),
         ),
     }
 
 
 def render_policy(
     rim_namespace: str,
-    rtmr3_rim_names: Iterable[str],
+    rim_names: Iterable[str],
     output_path: Path,
     nonce: bool = False,
 ) -> None:
     """Render the Rego policy reading the named RIMs under rim_namespace.
 
-    rtmr3_rim_names are the last name segments, e.g. "s000". Without nonce the
-    policy depends only on its inputs.
+    rim_names are full RIM names; the policy lists the shards among them.
+    Without nonce the policy depends only on its inputs.
     """
     _render_template(
         TEMPLATE,
         {
-            **_rim_replacements(rim_namespace, rtmr3_rim_names),
+            **_rim_replacements(rim_namespace, rim_names),
             NONCE_PLACEHOLDER: generate_nonce_rule() if nonce else "",
         },
         output_path,
@@ -307,7 +362,7 @@ def render_rp_policy(
 ) -> None:
     """Render the RP policy for the RIMs in rim_dir.
 
-    The namespace comes from the platform RIM, so the RP policy reads the same
+    The namespace comes from the release RIM, so the RP policy reads the same
     RIMs as the ITA policy rendered with them. policy_id and policy_hash are
     what ITA returned for the uploaded policy, so they are only known after
     the upload. The token's policy_ids_matched entries carry the hash
@@ -319,19 +374,16 @@ def render_rp_policy(
         raise ValueError(f"invalid ITA policy hash: {policy_hash!r}")
     rim_names = sorted(path.stem for path in rim_dir.glob("*.json"))
     namespaces = [
-        name.removesuffix(".platform")
+        name.removesuffix(".release")
         for name in rim_names
-        if name.endswith(".platform")
+        if name.endswith(".release")
     ]
     if len(namespaces) != 1:
-        raise ValueError(f"expected one platform RIM in {rim_dir}")
-    rim_namespace = namespaces[0]
+        raise ValueError(f"expected one release RIM in {rim_dir}")
     _render_template(
         RP_TEMPLATE,
         {
-            **_rim_replacements(
-                rim_namespace, rtmr3_short_names(rim_namespace, rim_names)
-            ),
+            **_rim_replacements(namespaces[0], rim_names),
             POLICY_ID_PLACEHOLDER: json.dumps(policy_id),
             POLICY_HASH_PLACEHOLDER: json.dumps(
                 base64.b64encode(policy_hash.encode()).decode()
@@ -350,22 +402,17 @@ def _variant_measurements(target: Mapping) -> list[Mapping[str, str]]:
     return [variant["measurements"] for variant in variants]
 
 
-def rtmr3_short_names(
-    rim_namespace: str,
-    rim_names: Iterable[str],
-) -> list[str]:
-    """The RTMR3 RIMs among rim_names, without their namespace prefix."""
-    prefix = f"{rim_namespace}.rtmr3."
-    return [
-        name.removeprefix(prefix)
-        for name in rim_names
-        if name.startswith(prefix)
-    ]
+def _oldest_first(targets: Iterable[Mapping]) -> list[Mapping]:
+    # The sort is stable, so targets added the same day keep manifest order.
+    # added is optional in the schema; undated targets count as oldest.
+    return sorted(targets, key=lambda target: target.get("added", ""))
 
 
 def render_rims(
-    targets: Iterable[Mapping],
-    nv_driver_versions: Iterable[str],
+    gcp_targets: Iterable[Mapping],
+    gcp_driver_versions: Iterable[str],
+    kata_targets: Iterable[Mapping],
+    kata_driver_versions: Iterable[str],
     rim_namespace: str,
     output_dir: Path,
     last_rims: Mapping[str, dict] | None = None,
@@ -373,33 +420,51 @@ def render_rims(
 ) -> list[str]:
     """Write every RIM the policy reads to output_dir/<name>.json.
 
-    Returns the RIM names. last_rims maps each RIM name the last release
-    uploaded to its content; each RTMR3 it holds stays in the same RIM. The
-    release RIM records version, for tokens to carry as information only.
+    Each branch's targets are measured, with their drivers. Every branch's
+    RIMs are written, so a branch without targets admits nothing. Returns the
+    RIM names. last_rims maps
+    each RIM name the last release uploaded to its content; each shard value
+    it holds stays in the same RIM. The release RIM records version, for
+    tokens to carry as information only.
 
     An empty target list is a legitimate input, not a failure: RIMs with no
     values admit nothing, which is what revoking every target looks like.
     """
-    # The sort is stable, so targets added the same day keep manifest order.
-    # added is optional in the schema; undated targets count as oldest.
-    oldest_first = sorted(targets, key=lambda target: target.get("added", ""))
-    variants = [
+    gcp_variants = [
         measurements
-        for target in oldest_first
+        for target in _oldest_first(gcp_targets)
         for measurements in _variant_measurements(target)
     ]
     rtmr3_values = list(dict.fromkeys(
-        validate_measurement("rtmr3", variant.get("rtmr3"))
-        for variant in variants
+        validate_tdx_register("rtmr3", variant.get("rtmr3"))
+        for variant in gcp_variants
     ))
-    last_rtmr3_rims = {
-        name: rim
-        for name, rim in (last_rims or {}).items()
-        if name.startswith(f"{rim_namespace}.rtmr3.")
-    }
-    rims = update_rtmr3_rims(last_rtmr3_rims, rtmr3_values, rim_namespace)
-    rims[validate_rim_name(f"{rim_namespace}.platform")] = platform_rim(
-        variants, nv_driver_versions
+    kata_targets = _oldest_first(kata_targets)
+    mrconfigid_values = list(dict.fromkeys(
+        validate_tdx_register("mrconfigid", target["initdata_sha384"])
+        for target in kata_targets
+    ))
+    rims = {}
+    for prefix, values, field_name in (
+        (gcp_rtmr3_prefix(rim_namespace), rtmr3_values, "rtmr3"),
+        (kata_mrconfigid_prefix(rim_namespace), mrconfigid_values, "mrconfigid"),
+    ):
+        last = {
+            name: rim
+            for name, rim in (last_rims or {}).items()
+            if name.startswith(f"{prefix}.")
+        }
+        rims.update(update_shard_rims(last, values, prefix, field_name))
+    rims[validate_rim_name(f"{rim_namespace}.{GCP_RIMS}.platform")] = (
+        gcp_platform_rim(gcp_variants, gcp_driver_versions)
+    )
+    rims[validate_rim_name(f"{rim_namespace}.{KATA_RIMS}.platform")] = kata_platform_rim(
+        [
+            registers
+            for target in kata_targets
+            for registers in target["kata_tdx"].values()
+        ],
+        kata_driver_versions,
     )
     rims[validate_rim_name(f"{rim_namespace}.release")] = {"version": version}
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -429,9 +494,9 @@ class ItaRenderer:
     baselines_repo: str
     output_dir: Path
     last_rims_file: Path | None = None
-    # The policy imports <namespace>.rtmr3 and reads only the RIMs it lists
-    # under it, plus <namespace>.platform. Callers that upload must not share
-    # one, or they overwrite each other's RIMs.
+    # The policy imports each branch's RIMs under <namespace>.gcp and
+    # <namespace>.kata, reading only the shards it lists. Callers that upload
+    # must not share one, or they overwrite each other's RIMs.
     rim_namespace: str = ""
     version: str = ""
     nonce: bool = False
@@ -444,7 +509,7 @@ class ItaRenderer:
     _firmware: dict[str, Path] = field(
         default_factory=dict, init=False, repr=False
     )
-    _platform_measurements: dict[tuple, dict] = field(
+    _gcp_platform_measurements: dict[tuple, dict] = field(
         default_factory=dict, init=False, repr=False
     )
 
@@ -472,10 +537,10 @@ class ItaRenderer:
 
     def cannot_appraise(self, machine: dict) -> str | None:
         platform = (machine["provider"], machine["deployment"], machine["tee"])
-        if platform in SUPPORTED_PLATFORMS:
+        if platform == GCP_PLATFORM or platform[1:] == KATA_PLATFORM:
             return None
         return (
-            "ITA appraises GCP TDX peer pods, not "
+            "ITA appraises GCP TDX peer pods and Kata TDX bare metal, not "
             f"{' '.join(platform)}"
         )
 
@@ -487,29 +552,35 @@ class ItaRenderer:
         if not self.rim_namespace:
             raise ValueError("ita-rim-namespace is required for ITA policies")
         validate_rim_name(self.rim_namespace)
-        measured_targets = {
-            resolved.index: self._measure_target(resolved, context)
-            for resolved in targets
-        }
-        policy_targets = [
-            measured_targets[resolved.index] for resolved in targets
-        ]
-        if not policy_targets:
+        gcp_targets: dict[int, dict] = {}
+        kata_targets: dict[int, dict] = {}
+        kata_driver_versions: list[str] = []
+        for resolved in targets:
+            if resolved.machine["deployment"] == "baremetal":
+                entry, driver = self._measure_kata_target(resolved, context)
+                kata_targets[resolved.index] = entry
+                if driver is not None:
+                    kata_driver_versions.append(driver)
+            else:
+                gcp_targets[resolved.index] = self._measure_gcp_target(
+                    resolved, context
+                )
+        if not targets:
             print(
                 "::warning::ITA policy matched no TDX targets; "
                 "it admits nothing"
             )
+        gcp_measured = list(gcp_targets.values())
         rim_names = render_rims(
-            policy_targets,
+            gcp_measured,
             resolve_nvidia_driver_versions(
-                policy_targets, context.artifacts_dir
+                gcp_measured, context.artifacts_dir
             ),
+            list(kata_targets.values()),
+            kata_driver_versions,
             self.rim_namespace,
             self.rim_dir,
-            last_rtmr3_rims(
-                json.loads(self.last_rims_file.read_bytes()),
-                self.rim_namespace,
-            ) if self.last_rims_file else None,
+            self._last_rims(),
             self.version,
         )
         self.rims_file.write_text(
@@ -518,7 +589,7 @@ class ItaRenderer:
         )
         render_policy(
             self.rim_namespace,
-            rtmr3_short_names(self.rim_namespace, rim_names),
+            rim_names,
             self.policy_file,
             self.nonce,
         )
@@ -528,9 +599,38 @@ class ItaRenderer:
                 "ita-rim-dir": str(self.rim_dir),
                 "ita-rims-file": str(self.rims_file),
             },
-            predicate_targets=measured_targets,
+            predicate_targets={**gcp_targets, **kata_targets},
             predicate_metadata={"ita_rims": sorted(rim_names)},
         )
+
+    def _last_rims(self) -> dict[str, dict] | None:
+        """The last release's shards, by name, from its ita_rims.json."""
+        if not self.last_rims_file:
+            return None
+        document = json.loads(self.last_rims_file.read_bytes())
+        return {
+            name: rim
+            for prefix in (
+                gcp_rtmr3_prefix(self.rim_namespace),
+                kata_mrconfigid_prefix(self.rim_namespace),
+            )
+            for name, rim in last_shard_rims(document, prefix).items()
+        }
+
+    def _measure_kata_target(
+        self,
+        resolved: ResolvedTarget,
+        context: GenerationContext,
+    ) -> tuple[dict, str | None]:
+        """Measure a Kata target: its predicate entry and, with GPUs, driver.
+
+        The measurement is the context's, so the Trustee renderer reuses it
+        and both write the same predicate entry.
+        """
+        _, entry, guest = context.measure_kata_target(resolved)
+        if resolved.machine.get("gpu") is None or not entry["kata_vm"]["gpus"]:
+            return entry, None
+        return entry, to_nvat_driver_version(guest.info["nvidia_driver_version"])
 
     def _get_firmware(
         self,
@@ -588,7 +688,7 @@ class ItaRenderer:
         self._baselines[machine_type] = baselines
         return baselines
 
-    def _get_platform_measurements(
+    def _get_gcp_platform_measurements(
         self,
         *,
         machine_type: str,
@@ -606,7 +706,7 @@ class ItaRenderer:
             baseline.firmware_sha384,
             baseline.sha256,
         )
-        measurements = self._platform_measurements.get(key)
+        measurements = self._gcp_platform_measurements.get(key)
         if measurements is not None:
             print(
                 f"  Reusing platform measurements for "
@@ -632,10 +732,10 @@ class ItaRenderer:
             for field, value in computed.items()
             if field != "rtmr3"
         }
-        self._platform_measurements[key] = measurements
+        self._gcp_platform_measurements[key] = measurements
         return measurements
 
-    def _measure_target(
+    def _measure_gcp_target(
         self,
         resolved: ResolvedTarget,
         context: GenerationContext,
@@ -664,7 +764,7 @@ class ItaRenderer:
             output_dir = (
                 target_dir / baseline.firmware_sha384 / baseline.version
             )
-            platform_measurements = self._get_platform_measurements(
+            platform_measurements = self._get_gcp_platform_measurements(
                 machine_type=machine_type,
                 ram_gib=ram_gib,
                 initdata=initdata,

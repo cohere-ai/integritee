@@ -28,6 +28,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 sys.path.insert(0, str(ACTION_ROOT))
 
 from generate_policy import generate  # noqa: E402
+from generate_policy import ita  # noqa: E402
 from generate_policy import measure  # noqa: E402
 from generate_policy import trustee  # noqa: E402
 
@@ -463,7 +464,7 @@ def test_rendered_lines_stay_well_under_the_regorus_column_cap(tmp_path):
     emitted one element per line and this is what holds that.
     """
     pcrs = {name: "a" * 64 for name in ("pcr4", "pcr5", "pcr8", "pcr9", "pcr11")}
-    registers = {name: "c" * 96 for name in trustee.TDX_REGISTERS}
+    registers = {name: "c" * 96 for name in trustee.TDX_REGISTER_CLAIMS}
     policy = tmp_path / trustee.CPU_POLICY_FILE
     trustee.render_cpu_policy(
         [trustee.generate_azsnp_image_block(f"podvm-image-tag-number-{index}", pcrs)
@@ -625,7 +626,7 @@ def tdx_claims() -> dict:
 def _tdx_registers(claims: dict) -> dict:
     """The cvm-measure output that matches a fixture's TDX claims."""
     body = claims["tdx"]["quote"]["body"]
-    return {source: body[claim] for source, claim in trustee.TDX_REGISTERS.items()}
+    return {source: body[claim] for source, claim in trustee.TDX_REGISTER_CLAIMS.items()}
 
 
 def _tdx_policy(tmp_path: Path, blocks: list[dict], initdata: list[str]) -> Path:
@@ -811,7 +812,7 @@ def kata_renderer(tmp_path, monkeypatch, tdx_claims):
         rtmr0 = hashlib.sha384(repr(size).encode()).hexdigest()
         return {**_tdx_registers(tdx_claims), "rtmr0": rtmr0, "mrconfigid": "0" * 96}
 
-    monkeypatch.setattr(trustee, "compute_kata_tdx_measurements", fake_measure)
+    monkeypatch.setattr(generate, "compute_kata_tdx_measurements", fake_measure)
     # One platform, so more in machine-types.yaml don't change the counts.
     machine_types = generate.load_machine_types()
     host = machine_types["BM.GPU.B200.8"]
@@ -826,7 +827,12 @@ def kata_renderer(tmp_path, monkeypatch, tdx_claims):
 def test_renderer_measures_kata_targets_once_per_guest_and_vm_size(
     tmp_path, kata_renderer,
 ):
+    """Once per run, so the ITA renderer reuses the Trustee one's runs."""
     renderer, measured = kata_renderer
+    ita_renderer = ita.ItaRenderer(
+        baselines_repo="unused", output_dir=tmp_path / "ita",
+        rim_namespace="public.test",
+    )
     initdata = [b'algorithm = "sha384"\nversion = "0.1.0"\n# %d\n' % i for i in range(4)]
     manifest = _baremetal_manifest(tmp_path, [
         ("a", initdata[0], SIZE_2_GPUS),
@@ -840,7 +846,7 @@ def test_renderer_measures_kata_targets_once_per_guest_and_vm_size(
         manifest_file=manifest,
         podvm_image="unused",
         artifacts_dir=tmp_path / "artifacts",
-        renderers=[renderer],
+        renderers=[renderer, ita_renderer],
         predicate_file=predicate,
     )
 
@@ -851,6 +857,10 @@ def test_renderer_measures_kata_targets_once_per_guest_and_vm_size(
     assert "BM.GPU.B200.8 with 2 GPUs, 51 vCPUs and 789248 MiB on" in policy
     assert policy.count("tdx_initdata_ok if {") == 4
     assert '"620.70.06",' in renderer.gpu_policy_file.read_text()
+    rims = ita.load_rims(ita_renderer.rim_dir)
+    assert len(rims["public.test.kata.platform"]["mrtd_rtmr0_rtmr1_rtmr2"]) == 3
+    assert rims["public.test.kata.platform"]["nvidia_driver_versions"] == ["620.70.06"]
+    assert len(rims["public.test.kata.mrconfigid.s000"]["mrconfigid"]) == 4
 
     entry = json.loads(predicate.read_text())["targets"][0]
     assert entry["kata_guest"] == {"release": "kata-guest-v1", "digest": "sha256:" + "b" * 64}

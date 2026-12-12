@@ -75,9 +75,8 @@ jobs:
           die() { echo "ERROR: $*"; exit 1; }
           [ -s "$ITA_POLICY" ] || die "no ITA policy written"
           [ -z "$TRUSTEE_CPU_POLICY$TRUSTEE_GPU_POLICY" ] || die "Trustee outputs are set"
-          [ "$ITA_TARGET_COUNT" = 1 ] || die "expected 1 ITA target, got '$ITA_TARGET_COUNT'"
+          [ "$ITA_TARGET_COUNT" = 2 ] || die "expected 2 ITA targets, got '$ITA_TARGET_COUNT'"
           [ -z "$(find artifacts -type d -name azure-snp)" ] || die "measured an Azure target"
-          [ ! -e artifacts/kata ] || die "pulled a Kata release"
           [ -z "$(find generated-policies -name 'trustee_policy_*')" ] || die "wrote a Trustee policy"
           echo "ITA-only run stayed on the TDX path"
 
@@ -110,8 +109,8 @@ jobs:
           # resolves by name, since that pairing is the whole contract.
           [ "$TRUSTEE_CPU_POLICY" = "$TRUSTEE_POLICY_DIR/trustee_policy_cpu.rego" ] ||
             die "'$TRUSTEE_CPU_POLICY' is not in reported dir '$TRUSTEE_POLICY_DIR'"
-          [ "$ITA_TARGET_COUNT" = 1 ] && [ "$TRUSTEE_TARGET_COUNT" = 2 ] ||
-            die "expected 1 ITA and 2 Trustee targets, got ita=$ITA_TARGET_COUNT trustee=$TRUSTEE_TARGET_COUNT"
+          [ "$ITA_TARGET_COUNT" = 2 ] && [ "$TRUSTEE_TARGET_COUNT" = 2 ] ||
+            die "expected 2 ITA and 2 Trustee targets, got ita=$ITA_TARGET_COUNT trustee=$TRUSTEE_TARGET_COUNT"
           echo "Action reported $ITA_TARGET_COUNT ITA and $TRUSTEE_TARGET_COUNT Trustee target(s)"
 
       - name: Verify generated rego structure
@@ -128,7 +127,8 @@ jobs:
           # cannot go missing without the policy failing to compile anyway.
           generated = {
               "ITA_POLICY": [
-                  f"import data.{os.environ['RIM_NAMESPACE']}.rtmr3 as rtmr3_rims",
+                  f"import data.{os.environ['RIM_NAMESPACE']}.gcp.rtmr3 as gcp_rtmr3_rims",
+                  f"import data.{os.environ['RIM_NAMESPACE']}.kata.mrconfigid as kata_mrconfigid_rims",
                   '        "s000"',
               ],
               "TRUSTEE_CPU_POLICY": [
@@ -191,15 +191,19 @@ jobs:
 
           # A target appears once however many services appraise it, so each
           # count is the number of entries carrying that service's data.
-          measured = {"ita": ["baseline_variants"], "trustee": ["azure_snp", "kata_tdx"]}
+          measured = {
+              "ita": ["baseline_variants", "kata_tdx"],
+              "trustee": ["azure_snp", "kata_tdx"],
+          }
           for service, keys in measured.items():
               covered = [t for t in predicate["targets"] if any(t.get(k) for k in keys)]
               assert predicate["target_counts"][service] == len(covered), (
                   f"{service} count disagrees with targets"
               )
 
-          # ITA CSP RIM appraises MRTD from its catalog. The ITA policy's RIMs
-          # hold only RTMR1/RTMR2 platform pins and RTMR3 workload pins.
+          # For GCP, ITA's CSP RIM appraises MRTD from its catalog, so the ITA
+          # policy's RIMs hold only RTMR1/RTMR2 platform pins and RTMR3
+          # workload pins. Kata's registers are checked below.
           # azure_snp also carries the dm-verity roothash, which no rule names
           # because PCR 9 measures the kernel command line it lives on.
           ita_pinned_fields = {"rtmr1", "rtmr2", "rtmr3"}
@@ -262,9 +266,11 @@ jobs:
           rp = Path(os.environ["RP_POLICY"]).read_text()
           assert "${" not in rp, "RP policy has unresolved placeholders"
           namespace = os.environ["RIM_NAMESPACE"]
-          assert f"import data.{namespace}.platform" in rp
-          for pattern in (rf"^import data\.{re.escape(namespace)}\.(rtmr3|platform) as .*$",
-                          r"rtmr3_rim_names := \{[^}]*\}"):
+          assert f"import data.{namespace}.gcp.platform" in rp
+          assert f"import data.{namespace}.kata.platform" in rp
+          for pattern in (rf"^import data\.{re.escape(namespace)}\.(gcp|kata)\.\w+ as .*$",
+                          r"gcp_rtmr3_rim_names := \{[^}]*\}",
+                          r"kata_mrconfigid_rim_names := \{[^}]*\}"):
               assert re.findall(pattern, ita, re.M) == re.findall(pattern, rp, re.M), (
                   f"RP policy disagrees with the ITA policy on {pattern}"
               )

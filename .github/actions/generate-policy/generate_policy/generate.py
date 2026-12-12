@@ -18,6 +18,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,13 +37,29 @@ from .manifest_contract import (
     load_machine_types as load_contract_machine_types,
     load_manifest_targets,
 )
-from .measure import resolve_initdata
+from .measure import (
+    compute_kata_tdx_measurements,
+    kata_vm_size,
+    resolve_initdata,
+)
 
 # Where every renderer writes its Rego. The action owns this location rather
 # than taking it as an input, so a filename that carries meaning -- Trustee
 # resolves {policy_id}_{tee_class}.rego -- cannot be half-defined by a
 # caller, and no later step has to guess a path the generator chose.
 POLICY_DIR_NAME = "generated-policies"
+
+# The registers cvm-measure kata-tdx predicts that a Kata TD's policies pin.
+# MRCONFIGID is left out: Kata sets it to the initdata digest.
+KATA_TDX_REGISTERS = ("mrtd", "rtmr0", "rtmr1", "rtmr2")
+# TDX registers are SHA-384, so 96 hex characters.
+TDX_REGISTER_RE = re.compile(r"^[0-9a-f]{96}$")
+
+
+def validate_tdx_register(field_name: str, value: object) -> str:
+    if not isinstance(value, str) or not TDX_REGISTER_RE.fullmatch(value):
+        raise ValueError(f"invalid or missing TDX register: {field_name}")
+    return value
 
 
 def policy_output_dir() -> Path:
@@ -200,6 +217,11 @@ class GenerationContext:
     _kata_trees: dict[str, KataTree] = field(
         default_factory=dict, init=False, repr=False
     )
+    # Kata TDX registers by (guest digest, machine type, VM size, platform
+    # variant), which are all that determine them.
+    _kata_registers: dict[tuple, dict] = field(
+        default_factory=dict, init=False, repr=False
+    )
 
     def get_podvm(self, podvm_tag: str) -> PodVMArtifact:
         """Pull and extract a PodVM image once per tag.
@@ -312,6 +334,89 @@ class GenerationContext:
         )
         self._kata_trees[guest_digest] = tree
         return tree
+
+    def measure_kata_target(
+        self,
+        resolved: ResolvedTarget,
+    ) -> tuple[dict[str, dict], dict, KataRelease]:
+        """Measure a Kata TDX target on each of its machine type's platforms.
+
+        Kata sizes the VM from the target's GPUs, vCPUs and memory, plus the
+        overheads in the host release's config, so results are shared by every
+        target on the same guest, machine type and VM size. MRCONFIGID is not
+        measured: Kata sets it to the initdata digest, which for a sha384
+        initdata is the target's initdata_sha384.
+        """
+        target, machine = resolved.target, resolved.machine
+        print(f"\n{'=' * 60}")
+        print(f"Target {resolved.index}: {target['model']}")
+        print(f"{'=' * 60}")
+
+        initdata = self.get_initdata(target)
+        algorithm = tomllib.loads(initdata.decode()).get("algorithm")
+        if algorithm != "sha384":
+            raise ValueError(
+                f"{target['model']}: initdata declares algorithm "
+                f"{algorithm!r}, so MRCONFIGID is not its SHA-384"
+            )
+        spec = target["baremetal_spec"]
+        gpus = spec["gpus"]
+        tree = self.get_kata_tree(spec["kata_guest_digest"])
+        vcpus, ram_mib = kata_vm_size(
+            tree.kata_config, spec["vcpus"], spec["ram_gib"],
+        )
+
+        variants: dict[str, dict] = {}
+        for platform in machine["platforms"]:
+            key = (
+                tree.guest.digest, target["machine_type"], gpus, vcpus,
+                ram_mib, platform["name"],
+            )
+            registers = self._kata_registers.get(key)
+            if registers is None:
+                kata = self.artifacts_dir / "kata"
+                platform_file = kata / "platforms" / f"{platform['name']}.json"
+                platform_file.parent.mkdir(parents=True, exist_ok=True)
+                platform_file.write_text(json.dumps(platform, indent=2) + "\n")
+                measured = compute_kata_tdx_measurements(
+                    kata_config=tree.kata_config,
+                    kata_dir=tree.kata_dir,
+                    platform_file=platform_file,
+                    vcpus=vcpus,
+                    ram_mib=ram_mib,
+                    gpus=gpus,
+                    output_dir=kata / "measurements" / "-".join(
+                        [
+                            tree.guest.digest.removeprefix("sha256:")[:12],
+                            *map(str, key[1:]),
+                        ]
+                    ),
+                )
+                registers = {
+                    name: validate_tdx_register(name, measured.get(name))
+                    for name in KATA_TDX_REGISTERS
+                }
+                self._kata_registers[key] = registers
+            else:
+                print(
+                    f"  Reusing Kata TDX registers for {key[1]} with {gpus} "
+                    f"GPUs, {vcpus} vCPUs and {ram_mib} MiB on {key[5]}"
+                )
+            variants[platform["name"]] = registers
+
+        return variants, {
+            **target,
+            **machine,
+            "kata_vm": {"gpus": gpus, "vcpus": vcpus, "ram_mib": ram_mib},
+            "kata_host": {
+                "release": tree.host.tag, "digest": tree.host.digest,
+            },
+            "kata_guest": {
+                "release": tree.guest.tag, "digest": tree.guest.digest,
+            },
+            "initdata_hash": target["initdata_sha384"],
+            "kata_tdx": variants,
+        }, tree.guest
 
     def get_initdata(self, target: dict) -> bytes:
         """Load and digest-check a target's initdata once.

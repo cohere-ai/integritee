@@ -126,9 +126,9 @@ def prepare_assets(args: argparse.Namespace) -> None:
         sections.append(f"**Reason:** {args.reason}")
     sections.append(f"**ITA Policy ID:** `{args.policy_id}`")
     namespaces = sorted({
-        name.removesuffix(".platform")
+        name.removesuffix(".release")
         for name in rims
-        if name.endswith(".platform")
+        if name.endswith(".release")
     })
     sections.append(
         f"**ITA RIMs:** {len(rims)} under "

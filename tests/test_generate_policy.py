@@ -7,11 +7,14 @@ measurement, and Rego policy rendering.
 from __future__ import annotations
 
 import base64
+import copy
 import hashlib
 import json
 import re
 import subprocess
 import sys
+from collections.abc import Iterable
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -195,7 +198,7 @@ def test_nras_v3_gcp_mismatch_workaround_is_narrow():
     assert 'record.goldenValue == "4b3ed0f834d10fef' in policy
     assert 'record.runtimeValue == "c80a9b62ce0d4118' in policy
     assert "x-nvidia-mismatch-indexes" not in policy
-    assert policy.count("gpu.secboot == true") == 2
+    assert policy.count("gpu.secboot == true") == 3
 
 
 def test_policy_template_uses_csp_rim_for_mrtd():
@@ -447,18 +450,24 @@ def test_render_rims_covers_every_baseline_variant(tmp_path):
     names = ita.render_rims(
         [target],
         ["580.159.04", "570.1", "580.159.04"],
+        [],
+        [],
         "public.test",
         tmp_path / "packed",
         version="v0.0.23",
     )
 
     assert sorted(names) == [
-        "public.test.platform", "public.test.release", "public.test.rtmr3.s000",
+        "public.test.gcp.platform", "public.test.gcp.rtmr3.s000",
+        "public.test.kata.platform", "public.test.release",
     ]
     assert ita.load_rims(tmp_path / "packed") == {
         "public.test.release": {"version": "v0.0.23"},
-        "public.test.rtmr3.s000": {"rtmr3": ["e" * 96]},
-        "public.test.platform": {
+        "public.test.gcp.rtmr3.s000": {"rtmr3": ["e" * 96]},
+        "public.test.kata.platform": {
+            "mrtd_rtmr0_rtmr1_rtmr2": [], "nvidia_driver_versions": [],
+        },
+        "public.test.gcp.platform": {
             "rtmr1_rtmr2": [
                 {"rtmr1": "1" * 96, "rtmr2": "d" * 96},
                 {"rtmr1": "c" * 96, "rtmr2": "d" * 96},
@@ -471,12 +480,15 @@ def test_render_rims_covers_every_baseline_variant(tmp_path):
 def test_rendered_policy_keeps_static_platform_identity_in_base_checks(tmp_path):
     output = tmp_path / "policy.rego"
 
-    ita.render_policy(NAMESPACE, ["s000"], output)
+    ita.render_policy(NAMESPACE, [f"{NAMESPACE}.gcp.rtmr3.s000"], output)
     policy = output.read_text()
 
-    assert policy.count("tdx_base_checks if {") == 1
-    assert "tcb_level_not_revoked" in policy
+    assert policy.count("gcp_tdx_base_checks if {") == 1
+    assert policy.count("kata_tdx_base_checks if {") == 1
+    assert "gcp_tcb_level_not_revoked" in policy
     assert "tdx.tdx_is_debuggable == false" in policy
+    # Only GCP, whose TCB freshness rules are off, needs a SEAM SVN floor.
+    assert policy.count("tdx_seamsvn") == 1
     assert "tdx.tdx_seamsvn >= 271" in policy
 
     # MRTD is verified via the ITA CSP RIM catalog in tdx_base_checks.
@@ -484,17 +496,22 @@ def test_rendered_policy_keeps_static_platform_identity_in_base_checks(tmp_path)
     assert "tdx.tdx_mrtd ==" not in policy
     assert "tdx.tdx_rtmr0 ==" not in policy
 
-    # Fields constant across every target belong to tdx_base_checks alone. A
-    # second occurrence means a generated per-target block re-asserted one,
-    # which silently makes it a per-target value instead.
-    for field in (
-        "tdx_mrsignerseam",
-        "tdx_mrconfigid",
-        "tdx_mrownerconfig",
-        "tdx_seam_attributes",
-        "tdx_td_attributes",
+    # Fields constant across every target belong to the base checks alone,
+    # once per branch that pins them. Another occurrence would make one a
+    # per-target value instead. MRCONFIGID is zero only on GCP; Kata's is the
+    # initdata digest, read from its RIMs.
+    for field, branches in (
+        ("tdx_mrsignerseam", 2),
+        ("tdx_mrconfigid", 1),
+        ("tdx_mrownerconfig", 2),
+        ("tdx_seam_attributes", 2),
+        ("tdx_td_attributes", 2),
     ):
-        assert policy.count(f"tdx.{field} ==") == 1, field
+        assert policy.count(f"tdx.{field} ==") == branches, field
+
+    # ITA rejects a policy comparing a TDX claim with anything but a literal,
+    # which opa accepts.
+    assert not re.findall(r"tdx\.tdx_\w+ == [A-Za-z_]", policy.replace("== false", ""))
 
     # Pinning either of these would break on any TDX module update.
     assert "tdx.tdx_mrseam ==" not in policy
@@ -503,16 +520,16 @@ def test_rendered_policy_keeps_static_platform_identity_in_base_checks(tmp_path)
 
 def _unsupported_machine_type() -> str:
     """A machine type ITA cannot appraise, taken from the table itself."""
+    renderer = ita.ItaRenderer(baselines_repo="", output_dir=Path("/nonexistent"))
     return next(
         machine_type
         for machine_type, entry in generate.load_machine_types().items()
-        if (entry["provider"], entry["deployment"], entry["tee"])
-        not in ita.SUPPORTED_PLATFORMS
+        if renderer.cannot_appraise(entry)
     )
 
 
 def _tdx_target() -> dict:
-    measurements = {field: "a" * 96 for field in ita.PLATFORM_FIELDS}
+    measurements = {field: "a" * 96 for field in ita.GCP_PLATFORM_FIELDS}
     measurements["rtmr3"] = "b" * 96
     return {
         "model": "cmp-l",
@@ -570,25 +587,31 @@ def _render_module(
     targets: list[dict],
     listed: list[str] | None = None,
     version: str = "",
+    kata_targets: Iterable[dict] = (),
+    kata_driver_versions: Iterable[str] = (),
 ) -> list[Path]:
     """Render a policy and its RIMs for opa to load standalone.
 
-    The policy lists every rendered RTMR3 RIM unless listed names a subset.
-    ITA supplies the package declaration, so the uploaded file carries none.
+    The policy lists every rendered RTMR3 RIM unless listed names a subset,
+    by shard. ITA supplies the package declaration, so the uploaded file
+    carries none.
     """
     rim_dir = tmp_path / "rims"
     rim_names = ita.render_rims(
         targets,
         ["580.159.04"] if targets else [],
+        kata_targets,
+        kata_driver_versions,
         NAMESPACE,
         rim_dir,
         version=version,
     )
-    if listed is None:
-        listed = ita.rtmr3_short_names(NAMESPACE, rim_names)
+    if listed is not None:
+        prefix = ita.gcp_rtmr3_prefix(NAMESPACE)
+        rim_names = [f"{prefix}.{shard}" for shard in listed]
 
     policy = tmp_path / "policy.rego"
-    ita.render_policy(NAMESPACE, listed, policy)
+    ita.render_policy(NAMESPACE, rim_names, policy)
     module = tmp_path / "module.rego"
     module.write_text("package integritee\n\n" + policy.read_text())
 
@@ -654,8 +677,10 @@ def test_policy_with_no_targets_denies(tmp_path, opa):
     """
     document = _opa_eval(opa, _render_module(tmp_path, []), "data.integritee")
 
-    assert document["matches_tdx_platform"] is False
-    assert document["matches_tdx_workload"] is False
+    assert document["matches_gcp_tdx_platform"] is False
+    assert document["matches_gcp_tdx_workload"] is False
+    assert document["matches_kata_tdx_registers"] is False
+    assert document["matches_kata_tdx_mrconfigid"] is False
     assert document["match"] is False
 
 
@@ -719,7 +744,7 @@ def test_gpu_driver_version_must_be_one_the_policy_lists(
     value = _opa_eval(
         opa,
         _render_module(tmp_path, [_tdx_target()]),
-        "data.integritee.matches_nvgpu",
+        "data.integritee.matches_gcp_nvgpu",
         _accepting_nvgpu_input(tmp_path, driver),
     )
 
@@ -762,7 +787,7 @@ def test_gpu_debug_and_revocation_are_refused(tmp_path, opa, mutate):
     value = _opa_eval(
         opa,
         _render_module(tmp_path, [_tdx_target()]),
-        "data.integritee.matches_nvgpu",
+        "data.integritee.matches_gcp_nvgpu",
         input_file,
     )
 
@@ -799,14 +824,14 @@ def _two_platform_target() -> dict:
     "rtmr1, rtmr2, accepted",
     [("c", "d", True), ("e", "f", True), ("c", "f", False), ("e", "d", False)],
 )
-def test_platform_pair_is_matched_within_one_entry(
+def test_gcp_platform_pair_is_matched_within_one_entry(
     tmp_path, opa, rtmr1, rtmr2, accepted
 ):
     """Each field of a mixed pair is released, but no entry has both."""
     value = _opa_eval(
         opa,
         _render_module(tmp_path, [_two_platform_target()]),
-        "data.integritee.matches_tdx_platform",
+        "data.integritee.matches_gcp_tdx_platform",
         _tdx_input(tmp_path, rtmr1 * 96, rtmr2 * 96, RTMR3_VALUES[0]),
     )
 
@@ -821,13 +846,13 @@ def test_platform_pair_is_matched_within_one_entry(
 def test_workload_matches_a_value_in_any_rtmr3_rim(
     tmp_path, opa, monkeypatch, rtmr3, accepted
 ):
-    monkeypatch.setattr(ita, "RTMR3_RIM_CAPACITY", 4)
+    monkeypatch.setattr(ita, "SHARD_RIM_CAPACITY", 4)
     files = _render_module(tmp_path, [_two_platform_target()])
 
     value = _opa_eval(
         opa,
         files,
-        "data.integritee.matches_tdx_workload",
+        "data.integritee.matches_gcp_tdx_workload",
         _tdx_input(tmp_path, "c" * 96, "d" * 96, rtmr3),
     )
 
@@ -842,12 +867,12 @@ def test_only_listed_rtmr3_rims_are_read(
     tmp_path, opa, monkeypatch, listed, accepted
 ):
     """The prefix import exposes every RIM under it; the list bounds it."""
-    monkeypatch.setattr(ita, "RTMR3_RIM_CAPACITY", 5)
+    monkeypatch.setattr(ita, "SHARD_RIM_CAPACITY", 5)
 
     value = _opa_eval(
         opa,
         _render_module(tmp_path, [_two_platform_target()], listed=listed),
-        "data.integritee.matches_tdx_workload",
+        "data.integritee.matches_gcp_tdx_workload",
         _tdx_input(tmp_path, "c" * 96, "d" * 96, RTMR3_VALUES[0]),
     )
 
@@ -906,10 +931,10 @@ def _rp_token(**overrides) -> dict:
 def test_rp_policy_accepts_only_this_release(
     tmp_path, opa, monkeypatch, token, accepted
 ):
-    monkeypatch.setattr(ita, "RTMR3_RIM_CAPACITY", 4)
+    monkeypatch.setattr(ita, "SHARD_RIM_CAPACITY", 4)
     rim_dir = tmp_path / "rims"
     ita.render_rims(
-        [_two_platform_target()], ["580.159.04"], NAMESPACE, rim_dir
+        [_two_platform_target()], ["580.159.04"], [], [], NAMESPACE, rim_dir
     )
     policy = tmp_path / "rp.rego"
     ita.render_rp_policy(rim_dir, POLICY_ID, POLICY_HASH, policy)
@@ -937,23 +962,118 @@ def test_rp_policy_rejects_invalid_policy_identity(
         )
 
 
-@pytest.mark.parametrize("missing_field", ita.PLATFORM_FIELDS)
-def test_platform_rim_requires_every_measurement(missing_field):
+KATA_CLAIMS = json.loads((FIXTURES / "ita-kata-tdx-claims.json").read_text())
+
+
+def _kata_target() -> dict:
+    """A measured Kata target booting the live token's TD."""
+    tdx = KATA_CLAIMS["tdx"]
+    return {
+        "kata_tdx": {"live": {
+            name: tdx[f"tdx_{name}"] for name in generate.KATA_TDX_REGISTERS
+        }},
+        "initdata_sha384": tdx["tdx_mrconfigid"],
+    }
+
+
+KATA_DRIVER = "595.91.07"
+
+
+def _kata_token(tmp_path: Path, mutate=None, **claims) -> Path:
+    """The live Kata token's claims, with a TCB date that never ages out."""
+    token = copy.deepcopy(KATA_CLAIMS)
+    recent = datetime.now(timezone.utc) - timedelta(days=30)
+    token["tdx"]["attester_tcb_date"] = recent.strftime("%Y-%m-%dT00:00:00Z")
+    token.update(claims)
+    if mutate:
+        mutate(token)
+    path = tmp_path / "token.json"
+    path.write_text(json.dumps(token))
+    return path
+
+
+def _kata_gpu(**fields):
+    return lambda token: token["nvgpu"]["claim_details"]["GPU-1"].update(fields)
+
+
+@pytest.mark.parametrize(
+    "mutate, accepted",
+    [
+        (None, True),
+        # The registers are accepted only as the set the RIM entry holds.
+        (lambda token: token["tdx"].update(tdx_rtmr0="0" * 96), False),
+        # A GCP TD's MRCONFIGID.
+        (lambda token: token["tdx"].update(tdx_mrconfigid="0" * 96), False),
+        (lambda token: token["tdx"].update(tdx_mrowner="1" * 96), False),
+        (lambda token: token["tdx"].update(
+            attester_tcb_status="OutOfDate", attester_tcb_date="2024-01-01T00:00:00Z",
+        ), False),
+        (_kata_gpu(hwmodel="GH100"), False),
+        # Accepted by the GCP branch only.
+        (_kata_gpu(**{"x-nvidia-gpu-driver-version": "580.159.04"}), False),
+    ],
+    ids=[
+        "live", "other-rtmr0", "zero-mrconfigid", "mr-owner", "tcb-too-old",
+        "h100", "gcp-driver",
+    ],
+)
+def test_policy_appraises_a_live_kata_tdx_token(tmp_path, opa, mutate, accepted):
+    """Both branches are populated, so a Kata TD passes on its own values."""
+    files = _render_module(
+        tmp_path, [_tdx_target()],
+        kata_targets=[_kata_target()], kata_driver_versions=[KATA_DRIVER],
+    )
+    token = _kata_token(tmp_path, mutate)
+
+    assert (_opa_eval(opa, files, "data.integritee.match", token) is True) is accepted
+    # Its MRTD is in no CSP catalog and its MRCONFIGID isn't zero.
+    assert _opa_eval(opa, files, "data.integritee.matches_gcp_tdx", token) is None
+
+
+@pytest.mark.parametrize(
+    "mutate, accepted",
+    [
+        (None, True),
+        (lambda token: token["tdx"].update(tdx_mrconfigid="0" * 96), False),
+        (_kata_gpu(**{"x-nvidia-gpu-driver-version": "580.159.04"}), False),
+    ],
+    ids=["live", "unlisted-mrconfigid", "gcp-driver"],
+)
+def test_rp_policy_accepts_a_live_kata_token(tmp_path, opa, mutate, accepted):
+    rim_dir = tmp_path / "rims"
+    ita.render_rims(
+        [_two_platform_target()], ["580.159.04"],
+        [_kata_target()], [KATA_DRIVER],
+        NAMESPACE, rim_dir,
+    )
+    policy = tmp_path / "rp.rego"
+    ita.render_rp_policy(rim_dir, POLICY_ID, POLICY_HASH, policy)
+    data = tmp_path / "rims.json"
+    data.write_text(json.dumps(ita.rims_document(ita.load_rims(rim_dir))))
+    token = _kata_token(tmp_path, mutate, policy_ids_matched=[
+        {"id": POLICY_ID, "version": "v1", "hash": TOKEN_POLICY_HASH},
+    ])
+
+    assert _opa_eval(opa, [policy, data], "data.ita_rp.allow", token) is accepted
+
+
+@pytest.mark.parametrize("missing_field", ita.GCP_PLATFORM_FIELDS)
+def test_gcp_platform_rim_requires_every_measurement(missing_field):
     measurements = {
         field: "a" * 96
-        for field in ita.PLATFORM_FIELDS
+        for field in ita.GCP_PLATFORM_FIELDS
     }
     del measurements[missing_field]
 
     with pytest.raises(
         ValueError,
-        match=f"invalid or missing TDX measurement: {missing_field}",
+        match=f"invalid or missing TDX register: {missing_field}",
     ):
-        ita.platform_rim([measurements], [])
+        ita.gcp_platform_rim([measurements], [])
 
 
 def test_rtmr3s_are_placed_oldest_target_first(tmp_path, monkeypatch):
-    monkeypatch.setattr(ita, "RTMR3_RIM_CAPACITY", 2)
+    monkeypatch.setattr(ita, "SHARD_RIM_CAPACITY", 2)
     newer, older = _tdx_target(), _tdx_target()
     newer["added"], older["added"] = "2026-11-02", "2026-11-01"
     newer["measurements"] = {**newer["measurements"], "rtmr3": RTMR3_VALUES[0]}
@@ -965,36 +1085,62 @@ def test_rtmr3s_are_placed_oldest_target_first(tmp_path, monkeypatch):
     for target in (newer, older, third):
         del target["baseline_variants"]
 
-    ita.render_rims([newer, older, third], [], NAMESPACE, tmp_path)
+    ita.render_rims([newer, older, third], [], [], [], NAMESPACE, tmp_path)
 
     rims = ita.load_rims(tmp_path)
     # An undated target counts as oldest; RIM content is sorted.
-    assert rims[f"{NAMESPACE}.rtmr3.s000"] == {
+    assert rims[f"{NAMESPACE}.gcp.rtmr3.s000"] == {
         "rtmr3": sorted(RTMR3_VALUES[1:3])
     }
-    assert rims[f"{NAMESPACE}.rtmr3.s001"] == {"rtmr3": [RTMR3_VALUES[0]]}
+    assert rims[f"{NAMESPACE}.gcp.rtmr3.s001"] == {"rtmr3": [RTMR3_VALUES[0]]}
 
 
 def test_rtmr3s_stay_in_the_last_release_rims(tmp_path, monkeypatch):
-    monkeypatch.setattr(ita, "RTMR3_RIM_CAPACITY", 2)
+    monkeypatch.setattr(ita, "SHARD_RIM_CAPACITY", 2)
     target = _tdx_target()
     del target["baseline_variants"]
     last_rims = {
-        f"{NAMESPACE}.rtmr3.s000": {"rtmr3": [RTMR3_VALUES[1]]},
-        f"{NAMESPACE}.rtmr3.s001": {"rtmr3": [target["measurements"]["rtmr3"]]},
-        f"{NAMESPACE}.platform": {},
+        f"{NAMESPACE}.gcp.rtmr3.s000": {"rtmr3": [RTMR3_VALUES[1]]},
+        f"{NAMESPACE}.gcp.rtmr3.s001": {"rtmr3": [target["measurements"]["rtmr3"]]},
+        f"{NAMESPACE}.gcp.platform": {},
     }
 
-    ita.render_rims([target], [], NAMESPACE, tmp_path, last_rims)
+    ita.render_rims([target], [], [], [], NAMESPACE, tmp_path, last_rims)
 
     rims = ita.load_rims(tmp_path)
-    assert rims[f"{NAMESPACE}.rtmr3.s000"] == {"rtmr3": []}
-    assert rims[f"{NAMESPACE}.rtmr3.s001"] == last_rims[f"{NAMESPACE}.rtmr3.s001"]
+    assert rims[f"{NAMESPACE}.gcp.rtmr3.s000"] == {"rtmr3": []}
+    assert rims[f"{NAMESPACE}.gcp.rtmr3.s001"] == last_rims[f"{NAMESPACE}.gcp.rtmr3.s001"]
+
+
+def test_kata_mrconfigids_stay_in_the_last_release_rims(tmp_path, monkeypatch):
+    monkeypatch.setattr(ita, "SHARD_RIM_CAPACITY", 2)
+    kata = _kata_target()
+    prefix = ita.kata_mrconfigid_prefix(NAMESPACE)
+    last_rims_file = tmp_path / "ita_rims.json"
+    last_rims_file.write_text(json.dumps(ita.rims_document({
+        f"{prefix}.s000": {"mrconfigid": [RTMR3_VALUES[1]]},
+        f"{prefix}.s001": {"mrconfigid": [kata["initdata_sha384"]]},
+        f"{NAMESPACE}.kata.platform": {},
+    })))
+    renderer = ita.ItaRenderer(
+        baselines_repo="unused",
+        output_dir=tmp_path,
+        last_rims_file=last_rims_file,
+        rim_namespace=NAMESPACE,
+    )
+
+    ita.render_rims(
+        [], [], [kata], [], NAMESPACE, tmp_path / "rims", renderer._last_rims()
+    )
+
+    rims = ita.load_rims(tmp_path / "rims")
+    assert rims[f"{prefix}.s000"] == {"mrconfigid": []}
+    assert rims[f"{prefix}.s001"] == {"mrconfigid": [kata["initdata_sha384"]]}
 
 
 def _rtmr3_rims(**shards: str) -> dict[str, dict]:
     return {
-        f"{NAMESPACE}.rtmr3.{name}": {"rtmr3": sorted(values)}
+        f"{NAMESPACE}.gcp.rtmr3.{name}": {"rtmr3": sorted(values)}
         for name, values in shards.items()
     }
 
@@ -1004,20 +1150,21 @@ def test_missing_rim_dir_fails(tmp_path):
         ita.load_rims(tmp_path / "missing")
 
 
-def test_last_rtmr3_rims_come_back_out_of_the_rims_document():
+def test_last_shard_rims_come_back_out_of_the_rims_document():
     rtmr3_rims = _rtmr3_rims(s000="a", s001="b")
     document = ita.rims_document({
         **rtmr3_rims,
-        f"{NAMESPACE}.platform": {"rtmr1_rtmr2": []},
+        f"{NAMESPACE}.gcp.platform": {"rtmr1_rtmr2": []},
     })
+    prefix = ita.gcp_rtmr3_prefix(NAMESPACE)
 
-    assert document["public"]["test"]["rtmr3"]["s001"] == {"rtmr3": ["b"]}
-    assert ita.last_rtmr3_rims(document, NAMESPACE) == rtmr3_rims
-    assert ita.last_rtmr3_rims(document, "cohere_testing.r1_1") == {}
+    assert document["public"]["test"]["gcp"]["rtmr3"]["s001"] == {"rtmr3": ["b"]}
+    assert ita.last_shard_rims(document, prefix) == rtmr3_rims
+    assert ita.last_shard_rims(document, "cohere_testing.r1_1.gcp.rtmr3") == {}
 
-    document["public"]["test"]["rtmr3"]["zz"] = {"rtmr3": []}
-    with pytest.raises(ValueError, match="unexpected RTMR3 RIM names"):
-        ita.last_rtmr3_rims(document, NAMESPACE)
+    document["public"]["test"]["gcp"]["rtmr3"]["zz"] = {"rtmr3": []}
+    with pytest.raises(ValueError, match="unexpected RIM names"):
+        ita.last_shard_rims(document, prefix)
 
 
 def test_rims_document_rejects_a_rim_nested_in_another():
@@ -1026,11 +1173,13 @@ def test_rims_document_rejects_a_rim_nested_in_another():
 
 
 def test_rtmr3_values_stay_in_their_rim_across_releases(monkeypatch):
-    monkeypatch.setattr(ita, "RTMR3_RIM_CAPACITY", 3)
+    monkeypatch.setattr(ita, "SHARD_RIM_CAPACITY", 3)
     last = _rtmr3_rims(s000="abc", s001="def", s002="g")
 
     def update(values: str) -> dict[str, dict]:
-        return ita.update_rtmr3_rims(last, list(values), NAMESPACE)
+        return ita.update_shard_rims(
+            last, list(values), ita.gcp_rtmr3_prefix(NAMESPACE), "rtmr3"
+        )
 
     # The RIM that lost b takes the first new value, the emptiest the next.
     assert update("acdefgxy") == _rtmr3_rims(s000="acx", s001="def", s002="gy")
@@ -1038,13 +1187,14 @@ def test_rtmr3_values_stay_in_their_rim_across_releases(monkeypatch):
     assert update("abcg") == _rtmr3_rims(s000="abc", s001="", s002="g")
     assert update("abcdef") == _rtmr3_rims(s000="abc", s001="def")
     # Without a last release, values pack in order.
-    assert ita.update_rtmr3_rims({}, list("abcd"), NAMESPACE) == _rtmr3_rims(
-        s000="abc", s001="d"
-    )
+    assert ita.update_shard_rims(
+        {}, list("abcd"), ita.gcp_rtmr3_prefix(NAMESPACE), "rtmr3"
+    ) == _rtmr3_rims(s000="abc", s001="d")
 
 
-def test_full_rtmr3_shard_fits_a_rim():
-    shard = {"rtmr3": ["f" * 96] * ita.RTMR3_RIM_CAPACITY}
+@pytest.mark.parametrize("field", ita.SHARD_FIELDS)
+def test_full_shard_fits_a_rim(field):
+    shard = {field: ["f" * 96] * ita.SHARD_RIM_CAPACITY}
 
     assert len(ita.rim_bytes(shard)) <= ita.RIM_MAX_BYTES
 
@@ -1054,8 +1204,8 @@ def test_rtmr3_rims_reject_invalid_measurements(tmp_path):
     del target["baseline_variants"]
     target["measurements"] = {**target["measurements"], "rtmr3": "A" * 96}
 
-    with pytest.raises(ValueError, match="TDX measurement: rtmr3"):
-        ita.render_rims([target], [], NAMESPACE, tmp_path)
+    with pytest.raises(ValueError, match="TDX register: rtmr3"):
+        ita.render_rims([target], [], [], [], NAMESPACE, tmp_path)
 
 
 def test_generate_policy_measures_and_records_each_baseline(
@@ -1214,17 +1364,18 @@ def test_generate_policy_measures_and_records_each_baseline(
     assert measurement_calls == ["v1", "v2"]
     rim_names = json.loads(predicate.read_text())["ita_rims"]
     assert rim_names == [
-        "cohere_testing.r1_1.platform",
+        "cohere_testing.r1_1.gcp.platform",
+        "cohere_testing.r1_1.gcp.rtmr3.s000",
+        "cohere_testing.r1_1.kata.platform",
         "cohere_testing.r1_1.release",
-        "cohere_testing.r1_1.rtmr3.s000",
     ]
-    assert "import data.cohere_testing.r1_1.rtmr3 as" in policy.read_text()
-    rtmr3_rim = renderer.rim_dir / "cohere_testing.r1_1.rtmr3.s000.json"
+    assert "import data.cohere_testing.r1_1.gcp.rtmr3 as" in policy.read_text()
+    rtmr3_rim = renderer.rim_dir / "cohere_testing.r1_1.gcp.rtmr3.s000.json"
     assert json.loads(rtmr3_rim.read_text())["rtmr3"] == sorted(
         {item["measurements"]["rtmr3"] for item in predicate_targets}
     )
     rims_document = json.loads(renderer.rims_file.read_text())
-    assert rims_document["cohere_testing"]["r1_1"]["rtmr3"]["s000"] == (
+    assert rims_document["cohere_testing"]["r1_1"]["gcp"]["rtmr3"]["s000"] == (
         json.loads(rtmr3_rim.read_text())
     )
 
@@ -1623,12 +1774,15 @@ def test_a_kata_guest_must_fit_its_host(tmp_path, monkeypatch, info, message):
     "machine, appraisable",
     [
         ({"provider": "gcp", "deployment": "peerpod", "tee": "tdx"}, True),
-        ({"provider": "gcp", "deployment": "baremetal", "tee": "tdx"}, False),
-        ({"provider": "oci", "deployment": "baremetal", "tee": "tdx"}, False),
+        ({"provider": "oci", "deployment": "peerpod", "tee": "tdx"}, False),
+        ({"provider": "oci", "deployment": "baremetal", "tee": "tdx"}, True),
+        ({"provider": "gcp", "deployment": "baremetal", "tee": "tdx"}, True),
         ({"provider": "azure", "deployment": "peerpod", "tee": "azsnp"}, False),
     ],
 )
-def test_ita_appraises_only_gcp_tdx_peer_pods(machine, appraisable):
+def test_ita_appraises_gcp_tdx_peer_pods_and_kata_tdx_bare_metal(
+    machine, appraisable,
+):
     reason = ita.ItaRenderer(
         baselines_repo="owner/baselines", output_dir=Path("/nonexistent"),
     ).cannot_appraise(machine)

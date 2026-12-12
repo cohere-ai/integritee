@@ -44,10 +44,10 @@ The ITA policy is uploaded and referenced by id; the Trustee pair is only ever
 released for Trustee AS consumption. Both are covered by the same signed 
 attestation.
 
-Bare-metal Kata TDX targets take the Trustee branch too: integritee pulls the target's
+Bare-metal Kata TDX targets take both branches: integritee pulls the target's
 Kata guest release and the host release it was built for, checks both were
 signed by cohere-ai/kata-containers' release workflows on protected tags, and
-runs `cvm-measure kata-tdx` for MRTD + RTMR[0-2].
+runs `cvm-measure kata-tdx` for MRTD + RTMR[0-2], which both policies pin.
 
 ### Using the Trustee policies
 
@@ -62,13 +62,15 @@ Every release contains:
 
 - `ita_policy.rego` -- the composite ITA appraisal policy that was uploaded
 - `ita_rims.json` -- every RIM uploaded to ITA, each nested at its name, one
-  level per dot: RIM `public.cohere.v1.platform` is at
-  `public` → `cohere` → `v1` → `platform`, where ITA policies read it as
-  `data.public.cohere.v1.platform`. The predicate's `ita_rims` lists the
+  level per dot: RIM `public.cohere.v1.gcp.platform` is at
+  `public` → `cohere` → `v1` → `gcp` → `platform`, where ITA policies read
+  it as `data.public.cohere.v1.gcp.platform`. GCP peer pods' RIMs are under
+  `gcp` and bare-metal Kata TDX's under `kata`. The predicate's `ita_rims` lists the
   names. The bytes uploaded for a RIM are Python's `json.dumps` of its
   content with default separators, and ITA's RIM hash is the base64 SHA-384
   of those bytes. RIMs keep their names across releases and are updated in
-  place, and an RTMR3 stays in the RIM it was first placed in. The `release`
+  place, and a GCP RTMR3 or a Kata MRCONFIGID stays in the RIM it was first
+  placed in. The `release`
   RIM holds the release version, which ITA tokens carry for information only
   as `policy_defined_claims.integritee_version`
 - `ita_rp_policy.rego` -- the relying-party policy, Rego a relying party
@@ -182,8 +184,8 @@ the manifest's `machine_type` rather than repeated on every target:
   which spec a target carries.
 - `tee` is the evidence the host produces: `tdx` for a plain TD quote, `azsnp`
   for Azure's SEV-SNP behind a vTPM. With `deployment` it decides which
-  policies can appraise a target. ITA appraises GCP TDX peer pods, so a target
-  on anything else is skipped with a notice instead of measured, before any
+  policies can appraise a target. ITA appraises GCP TDX peer pods and
+  bare-metal Kata TDX, so a target on anything else is skipped with a notice instead of measured, before any
   baseline lookup that would fail for it. The Trustee renderer maps
   `(deployment, tee)` to a verifier -- today `(peerpod, azsnp)` to
   `az-snp-vtpm` and `(baremetal, tdx)` to `tdx` -- and skips a pair it has no
