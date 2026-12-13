@@ -107,10 +107,16 @@ executables := 3 if {
 
 # Claims 4.0 also compare opaque data, such as minimum SVNs, against the
 # RIMs: null when every reference value is met. Earlier claims versions leave
-# the key out, as they do not compare it. Accepting a missing key is safe:
-# NRAS's overall result above already covers the opaque-data comparison.
+# the key out, as they do not compare it, so only a B200, always on claims
+# 4.0, must carry it.
 opaque_data_ok if {
+	not b200
 	object.get(gpu, "x-nvidia-mismatch-opaque-data-records", null) == null
+}
+
+opaque_data_ok if {
+	b200
+	gpu["x-nvidia-mismatch-opaque-data-records"] == null
 }
 
 # NRAS compared the device's measurements against the driver and VBIOS
