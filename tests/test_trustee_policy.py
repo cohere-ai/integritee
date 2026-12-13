@@ -738,6 +738,9 @@ def test_gpu_policy_affirms_a_b200(opa, tmp_path, b200_claims):
          [], "executables"),
         (lambda g: g.update({"x-nvidia-gpu-claims-version": "3.0"}),
          [], "hardware"),
+        # Claims 4.0 always carry the key, so a B200 without it is malformed.
+        (lambda g: g.pop("x-nvidia-mismatch-opaque-data-records"),
+         [], "executables"),
         # A B200's driver accepted only for H100 does not count.
         (lambda g: None, ["620.70.06"], "configuration"),
     ],

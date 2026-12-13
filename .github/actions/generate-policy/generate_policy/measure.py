@@ -122,8 +122,9 @@ def kata_vm_size(
     Follows runtime-rs's static sandbox sizing (resource/src/cpu_mem/
     initial_size.rs) and its -smp (hypervisor/src/qemu/cmdline_generator.rs).
     Kata adds overhead_vcpus and overhead_memory from its config to the pod's
-    limits, rounds memory up to an even MiB, and passes QEMU the vCPUs rounded
-    up. Kata holds vCPUs as f32, so they are summed in f32.
+    limits, floors memory to whole MiB and rounds it up to an even MiB, and
+    passes QEMU the vCPUs rounded up. Kata holds vCPUs as f32, so they are
+    summed in f32.
     """
     config = _load_kata_config(kata_config)
     runtime = config.get("runtime", {})
@@ -138,7 +139,7 @@ def kata_vm_size(
             raise ValueError(f"{kata_config}: {key} is not set")
 
     total_vcpus = _f32(_f32(hypervisor["overhead_vcpus"]) + _f32(vcpus))
-    ram_mib = round(ram_gib * 1024)
+    ram_mib = math.floor(ram_gib * 1024)
     ram_mib += ram_mib % 2
     return (
         math.ceil(max(total_vcpus, 1.0)),

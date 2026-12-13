@@ -118,6 +118,8 @@ static_sandbox_resource_mgmt = true
         # vCPUs round up, to at least one; memory rounds up to an even MiB.
         (4, 120, (5, 123392)),
         (0.1, 76293 / 1024, (1, 76806)),
+        # Kata floors to whole MiB, even past half of one.
+        (4, 120 + 0.7 / 1024, (5, 123392)),
     ],
 )
 def test_kata_vm_size_adds_kata_overheads(tmp_path, vcpus, ram_gib, expected):
