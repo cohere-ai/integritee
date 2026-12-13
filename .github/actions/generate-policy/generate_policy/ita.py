@@ -277,8 +277,12 @@ def kata_platform_rim(
 
 
 def _fitting_rim(rim: dict, max_bytes: int) -> dict:
-    if len(rim_bytes(rim)) > max_bytes:
+    size = len(rim_bytes(rim))
+    if size > max_bytes:
         raise ValueError(f"platform RIM exceeds {max_bytes} bytes")
+    # Platform RIMs are not sharded, so warn well before one stops a release.
+    if size > max_bytes * 0.8:
+        print(f"::warning::platform RIM is {size} of {max_bytes} bytes")
     return rim
 
 

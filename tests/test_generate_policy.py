@@ -1192,6 +1192,17 @@ def test_rtmr3_values_stay_in_their_rim_across_releases(monkeypatch):
     ) == _rtmr3_rims(s000="abc", s001="d")
 
 
+def test_platform_rim_warns_near_its_limit(capsys):
+    registers = [{name: f"{i:096x}" for name in generate.KATA_TDX_REGISTERS}
+                 for i in range(2)]
+    size = len(ita.rim_bytes(ita.kata_platform_rim(registers, [])))
+
+    ita.kata_platform_rim(registers, [], max_bytes=size * 2)
+    assert "::warning::" not in capsys.readouterr().out
+    ita.kata_platform_rim(registers, [], max_bytes=size + 1)
+    assert "::warning::platform RIM is" in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("field", ita.SHARD_FIELDS)
 def test_full_shard_fits_a_rim(field):
     shard = {field: ["f" * 96] * ita.SHARD_RIM_CAPACITY}

@@ -274,6 +274,10 @@ matches_kata_tdx if {
 }
 
 # One entry per distinct driver version across the manifest's Kata guests.
+# ITA requests claims 3.0, under which NRAS finds no RIMs for some newer
+# drivers, such as 620 on B200, so a guest with one can never pass here even
+# though Trustee admits it. Pairing ITA-verified models with guests whose
+# drivers ITA supports is up to the deployment, not this policy.
 kata_gpu_ok(gpu) if {
     gpu.hwmodel == "GB100"
     some version in kata_platform_rim.nvidia_driver_versions
@@ -281,6 +285,13 @@ kata_gpu_ok(gpu) if {
     nvgpu_device_base_checks(gpu)
 }
 
+# GPU evidence is required, so a CPU-only Kata TD never passes. Admitting one
+# needs the policy to tell CPU-only platform entries apart, which can wait
+# until such a target is needed.
+#
+# The GPU count is not pinned: every GPU the TD reports must pass, which is
+# what matters, and pinning it would add a GPU count to every combination of
+# guest, VM size and platform the policy accepts.
 matches_kata_nvgpu if {
     input.nvgpu["x-nvidia-overall-att-result"] == true
     count(input.nvgpu.claim_details) > 0
