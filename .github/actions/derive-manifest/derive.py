@@ -3,7 +3,8 @@
 
 Confidential model IDs come from Blobheart's declarative model catalog. Each
 listed generated directory is rendered with kustomize, and all target data is
-read from the single confidential StatefulSet in that rendered output.
+read from the single confidential StatefulSet or Deployment in that rendered
+output.
 
 The runtime class says how a model reaches a TEE. A peer pod's spec names its
 pod VM image and machine type in Kata annotations. A bare-metal pod names its
@@ -57,7 +58,7 @@ DEFAULT_GENERATED_DIR = "k8s/geofence-models/base/generated"
 CC_SUFFIX = "-cc"
 MAX_INITDATA_BYTES = 4 * 1024 * 1024
 INITDATA_DIR = "initdata"
-WORKLOAD_KIND = "StatefulSet"
+WORKLOAD_KINDS = ("StatefulSet", "Deployment")
 RENDERED_PATHS = {
     "workload_name": ("metadata", "name"),
     "confidential_compute": (
@@ -356,14 +357,18 @@ def extract_target_fields(
 
     workloads: list[dict] = []
     for document in documents:
-        if not isinstance(document, dict) or document.get("kind") != WORKLOAD_KIND:
+        if (
+            not isinstance(document, dict)
+            or document.get("kind") not in WORKLOAD_KINDS
+        ):
             continue
         if _is_true(_rendered_value(document, "confidential_compute")):
             workloads.append(document)
 
     if len(workloads) != 1:
         raise ValueError(
-            f"model '{model_id}': expected exactly one {WORKLOAD_KIND} with "
+            f"model '{model_id}': expected exactly one "
+            f"{'/'.join(WORKLOAD_KINDS)} with "
             f"field '{'.'.join(RENDERED_PATHS['confidential_compute'])}' true, "
             f"found {len(workloads)}"
         )

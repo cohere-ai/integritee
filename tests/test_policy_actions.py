@@ -57,6 +57,7 @@ def rendered_cc_model(
     initdata: str | None = "",
     confidential: bool = True,
     workload_count: int = 1,
+    workload_kind: str = "StatefulSet",
     workload_name: str | None = None,
     gpu_label: str = "h100-80g",
     limits: tuple = (),
@@ -102,7 +103,7 @@ def rendered_cc_model(
         documents.append(
             {
                 "apiVersion": "apps/v1",
-                "kind": "StatefulSet",
+                "kind": workload_kind,
                 "metadata": {
                     "name": workload_name or (
                         name if workload_count == 1 else f"{name}-{index}"
@@ -336,6 +337,78 @@ def rendered_oci_model(name: str, **kwargs) -> str:
             **kwargs,
         },
     )
+
+
+def test_derive_accepts_confidential_deployment_alongside_non_cc_deployment(
+    tmp_path, monkeypatch,
+):
+    derive = load_action(
+        "derive_manifest_oci_deployment",
+        ".github/actions/derive-manifest/derive.py",
+    )
+    output = tmp_path / "manifest.yaml"
+    epp_deployment = yaml.safe_dump(
+        {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "metadata": {
+                "name": "qw3-4b-xl-cc-epp",
+                "labels": {"app.kubernetes.io/name": "epp"},
+            },
+        },
+        sort_keys=False,
+    )
+    builds = {
+        "qw3-4b-xl-cc": (
+            epp_deployment
+            + "---\n"
+            + rendered_oci_model(
+                "qw3-4b-xl-cc",
+                workload_kind="Deployment",
+                limits=({"cohere.com/cc-gpu-1": 1, "cpu": "24", "memory": "384Gi"},),
+            )
+        ),
+    }
+
+    run_local_derive(
+        derive, tmp_path, output, monkeypatch, listed=list(builds), builds=builds
+    )
+
+    [oci] = yaml.safe_load(output.read_text())["targets"]
+    assert oci["model"] == "qw3-4b-xl"
+    assert oci["provider"] == "oci"
+    assert oci["machine_type"] == "BM.GPU.B200.8"
+    assert oci["baremetal_spec"] == {
+        "kata_guest_digest": GUEST_DIGEST,
+        "gpus": 1,
+        "vcpus": 24,
+        "ram_gib": 384,
+    }
+
+    validator = load_action(
+        "validate_manifest_oci_deployment",
+        ".github/actions/validate-manifest/validate_manifest.py",
+    )
+    assert validator.validate_manifest(output) == []
+
+
+def test_derive_rejects_both_confidential_statefulset_and_deployment():
+    derive = load_action(
+        "derive_manifest_mixed_workloads",
+        ".github/actions/derive-manifest/derive.py",
+    )
+    rendered = (
+        rendered_cc_model("cmp-l-cc", workload_kind="StatefulSet")
+        + "---\n"
+        + rendered_cc_model("cmp-l-cc", workload_kind="Deployment")
+    )
+
+    with pytest.raises(ValueError, match="StatefulSet/Deployment.*found 2"):
+        derive.extract_target_fields(
+            "cmp-l-cc",
+            rendered,
+            derive.load_machine_types(),
+        )
 
 
 def test_derive_baremetal_target_from_pod_limits_and_guest_digest(
