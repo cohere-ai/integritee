@@ -1,545 +1,5 @@
 schema_version: 2
 targets:
-- model: r4f-l-gcp
-  provider: gcp
-  machine_type: a3-highgpu-1g
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/c1b973508b1110fbf9086e6febca9aef0864c9e77300d7c3aed67ff8a4c909f68538db4c6c31f958764cacd16a562178.toml
-  initdata_sha384: c1b973508b1110fbf9086e6febca9aef0864c9e77300d7c3aed67ff8a4c909f68538db4c6c31f958764cacd16a562178
-  added: '2026-12-03'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: r4f-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/623101a0d968a2cb2fc5fdf8bcd1831a5a5fdef12e496eb9c1e8913c0ec55be4b709d9e33c9f9f01dc476c4ecd70adfa.toml
-  initdata_sha384: 623101a0d968a2cb2fc5fdf8bcd1831a5a5fdef12e496eb9c1e8913c0ec55be4b709d9e33c9f9f01dc476c4ecd70adfa
-  added: '2026-12-03'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: e4-l-gcp
-  provider: gcp
-  machine_type: a3-highgpu-1g
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/9e8ecac5ae8bfe294e66eaaf52be29024461e394d8aaa550717efce3ddd24a62ea11d1b01e904703c46450db3a63f72a.toml
-  initdata_sha384: 9e8ecac5ae8bfe294e66eaaf52be29024461e394d8aaa550717efce3ddd24a62ea11d1b01e904703c46450db3a63f72a
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: e4-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/b3d55ebae1faae009812726d45c0042427ab5595c1035c5cdc3d79b448d380990954b7aacffa8eb342dbcd56123cf21f.toml
-  initdata_sha384: b3d55ebae1faae009812726d45c0042427ab5595c1035c5cdc3d79b448d380990954b7aacffa8eb342dbcd56123cf21f
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: e5f-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/3a79919de97f4f165f5861421022bc40411147d54d373070735e335337ede24b61986f69ed5c8c53910b2cbb7387678f.toml
-  initdata_sha384: 3a79919de97f4f165f5861421022bc40411147d54d373070735e335337ede24b61986f69ed5c8c53910b2cbb7387678f
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: e5p-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/ba12121967b29ba5f06569c8a03e66e6551e6054fe93b1c7e47b484bf2f7b66baa2a782ad881abc27a4af6416be72b1d.toml
-  initdata_sha384: ba12121967b29ba5f06569c8a03e66e6551e6054fe93b1c7e47b484bf2f7b66baa2a782ad881abc27a4af6416be72b1d
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: r4p-l-gcp
-  provider: gcp
-  machine_type: a3-highgpu-1g
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/aa9f02e417a2cbfb9b62ea4b87657328924ba5cb3a9080208543ae8e1367173cfcf739865bb142be26180969fa822fd9.toml
-  initdata_sha384: aa9f02e417a2cbfb9b62ea4b87657328924ba5cb3a9080208543ae8e1367173cfcf739865bb142be26180969fa822fd9
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: r4p-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/7d7079c33f6868b011ae572a8a6a5cb4cde18e30a5292e80dfad584af3e38d63a9daddbead52402507d3a6255dc4ee36.toml
-  initdata_sha384: 7d7079c33f6868b011ae572a8a6a5cb4cde18e30a5292e80dfad584af3e38d63a9daddbead52402507d3a6255dc4ee36
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: cvp4-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/d996d5e879693e13c4ce510ec2f446e1ac27ab06edb16b1e54cc283ff674bd5781226f6b086eae700ff346541687010b.toml
-  initdata_sha384: d996d5e879693e13c4ce510ec2f446e1ac27ab06edb16b1e54cc283ff674bd5781226f6b086eae700ff346541687010b
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: cat2508rws-l-gcp
-  provider: gcp
-  machine_type: a3-highgpu-1g
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/d7fe7cf9ff3a2833341069ff83f4a9700b02483964fb2be686464964d04681dcb7c93716c01c792f5a42393582aab667.toml
-  initdata_sha384: d7fe7cf9ff3a2833341069ff83f4a9700b02483964fb2be686464964d04681dcb7c93716c01c792f5a42393582aab667
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: cat2508rws-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/28897acecb8e97f1fd7f66c5ebfa2bbe25c4ba3da2527509c9738e79fb4d61b1f3220ff91b0fb0e322db6bf103935fc1.toml
-  initdata_sha384: 28897acecb8e97f1fd7f66c5ebfa2bbe25c4ba3da2527509c9738e79fb4d61b1f3220ff91b0fb0e322db6bf103935fc1
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: cmp-l-gcp
-  provider: gcp
-  machine_type: a3-highgpu-1g
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/da9a022baf92fa440805f33d7ecc7faef9398e23e1f76c82480498d4faafdd19e74fea125a1ef80be47f75454df0bdf4.toml
-  initdata_sha384: da9a022baf92fa440805f33d7ecc7faef9398e23e1f76c82480498d4faafdd19e74fea125a1ef80be47f75454df0bdf4
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: cmp-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/e6a2bf6c362784c9bbc120e83c16287048a328c66b60345a502cf1ff7e008f9257ab4d0b04758c1fd087e2bc75adfb89.toml
-  initdata_sha384: e6a2bf6c362784c9bbc120e83c16287048a328c66b60345a502cf1ff7e008f9257ab4d0b04758c1fd087e2bc75adfb89
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: nmc2606-l-gcp
-  provider: gcp
-  machine_type: a3-highgpu-1g
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/2f53f030f294884b97e0dc4a9bfecea3e9029ffbba1722b3ca63662ea9867df3f0f9cee1f0ecac18da769317a1b69eb6.toml
-  initdata_sha384: 2f53f030f294884b97e0dc4a9bfecea3e9029ffbba1722b3ca63662ea9867df3f0f9cee1f0ecac18da769317a1b69eb6
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: nmc2606-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/2668fb2f5be0f79c8812d644bb6a302082e574870a801a6bc6540a872ae5a8f910c304979d32767dacb3c4332c474d6b.toml
-  initdata_sha384: 2668fb2f5be0f79c8812d644bb6a302082e574870a801a6bc6540a872ae5a8f910c304979d32767dacb3c4332c474d6b
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: qw3-4b-l-gcp
-  provider: gcp
-  machine_type: a3-highgpu-1g
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/f10f555354c6d009715bb5d34c1514d12ce0f19e75a749108b8ba40a279fc67d60c126834a108c37f39bd51c8c6d16f3.toml
-  initdata_sha384: f10f555354c6d009715bb5d34c1514d12ce0f19e75a749108b8ba40a279fc67d60c126834a108c37f39bd51c8c6d16f3
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: qw3-4b-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/b3eb4cb8a4dd2e68961ea976ea3a2e2a8fb36811140249d3ca1d22fd07bcaf243203d264f47c761785e507373ea7b820.toml
-  initdata_sha384: b3eb4cb8a4dd2e68961ea976ea3a2e2a8fb36811140249d3ca1d22fd07bcaf243203d264f47c761785e507373ea7b820
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: qw3-5-4b-l-gcp
-  provider: gcp
-  machine_type: a3-highgpu-1g
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/a91fe6d1ada7ac07f4bc37200e12255ea5ddf16f49abc97f4a9b66893299dbce82f0b470cb4ed7a9cae125aa980a5567.toml
-  initdata_sha384: a91fe6d1ada7ac07f4bc37200e12255ea5ddf16f49abc97f4a9b66893299dbce82f0b470cb4ed7a9cae125aa980a5567
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: qw3-5-4b-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/168863342c3bb220b3325adcddc5dc8b280052fc399e8d9a41ac649a7c8061d314453f03aaaed86df2676667945de0ab.toml
-  initdata_sha384: 168863342c3bb220b3325adcddc5dc8b280052fc399e8d9a41ac649a7c8061d314453f03aaaed86df2676667945de0ab
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: qw3-5-35b-a3b-l-gcp
-  provider: gcp
-  machine_type: a3-highgpu-1g
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/fe39b7d07603d3782b675e7ca6f828e5d047607fe589cab330917a5c4ce14ba82dbb76997049c8e577ab8dbd7c298de7.toml
-  initdata_sha384: fe39b7d07603d3782b675e7ca6f828e5d047607fe589cab330917a5c4ce14ba82dbb76997049c8e577ab8dbd7c298de7
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: qw3-5-35b-a3b-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/d211ffa565b79deb2b4eb20613e880bd61ab041e2023e4dce1962f729a11a981cca58f0b934b27b1affd9c12e36de9e4.toml
-  initdata_sha384: d211ffa565b79deb2b4eb20613e880bd61ab041e2023e4dce1962f729a11a981cca58f0b934b27b1affd9c12e36de9e4
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: qw36-27b-l-gcp
-  provider: gcp
-  machine_type: a3-highgpu-1g
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/84b9ad829e7b6771b16d6d19b3998948d3a09f272280867273011f36b7ce235c1684dc27cf775a9a6717e5319f35b13c.toml
-  initdata_sha384: 84b9ad829e7b6771b16d6d19b3998948d3a09f272280867273011f36b7ce235c1684dc27cf775a9a6717e5319f35b13c
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: qw36-27b-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/577914b43230337a9b3c6e8e510955e3a3a3f647ad4b5d20f874b88b977efacba115915d87ad21becd6e1c3c8cbb9701.toml
-  initdata_sha384: 577914b43230337a9b3c6e8e510955e3a3a3f647ad4b5d20f874b88b977efacba115915d87ad21becd6e1c3c8cbb9701
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: qw38-27b-l-gcp
-  provider: gcp
-  machine_type: a3-highgpu-1g
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/a139f3bcbdf68c9c3d9b187f0af420b9edf59c0b4bfd6d7a351579d7f50abff8d2ccf3d390660b9b350a57b208cc9bdd.toml
-  initdata_sha384: a139f3bcbdf68c9c3d9b187f0af420b9edf59c0b4bfd6d7a351579d7f50abff8d2ccf3d390660b9b350a57b208cc9bdd
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: qw38-27b-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/d8553715d450be9b53f6f24c8a947bf27143f79450a4201645b3c316d13d8d6c33a3dba3ac7198861214f1b29cde1d13.toml
-  initdata_sha384: d8553715d450be9b53f6f24c8a947bf27143f79450a4201645b3c316d13d8d6c33a3dba3ac7198861214f1b29cde1d13
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: dvs2-24b-l-gcp
-  provider: gcp
-  machine_type: a3-highgpu-1g
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/3e4ee9cc10a3630ed1ed0101b73cbcc3bd687ed5b1c6713f742d6c975da13d9497b68e06d538fd7f91b8cd6d5164c820.toml
-  initdata_sha384: 3e4ee9cc10a3630ed1ed0101b73cbcc3bd687ed5b1c6713f742d6c975da13d9497b68e06d538fd7f91b8cd6d5164c820
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: dvs2-24b-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/5dd676c6b57f80c6e0740c24ff392c0a012e860a694d5960481700fd7e985e284b21d1d08be24c46d9e6d1a3d3c08399.toml
-  initdata_sha384: 5dd676c6b57f80c6e0740c24ff392c0a012e860a694d5960481700fd7e985e284b21d1d08be24c46d9e6d1a3d3c08399
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: phi4m-l-gcp
-  provider: gcp
-  machine_type: a3-highgpu-1g
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/b6433315ff937378a8e3cdf220fc91831486c9aec6535a7eb059fbf525d1496d1c213d44d14d28f62333e2beb116008d.toml
-  initdata_sha384: b6433315ff937378a8e3cdf220fc91831486c9aec6535a7eb059fbf525d1496d1c213d44d14d28f62333e2beb116008d
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: phi4m-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/a23ae0bc4b45032bda08d6aa3de0d3e5927bc253ab1ea7f4ba591c0d5b0fd0a3e3a8bfbfc6b9d07e616182a0248d402d.toml
-  initdata_sha384: a23ae0bc4b45032bda08d6aa3de0d3e5927bc253ab1ea7f4ba591c0d5b0fd0a3e3a8bfbfc6b9d07e616182a0248d402d
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: gm4-26b-a4b-l-gcp
-  provider: gcp
-  machine_type: a3-highgpu-1g
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/14ae7e6a6d42925b9918bb554c263c4b69aa5e548e13a8a052333f64cd8ca1b064490f23b4051ddab5be4a784cc00a38.toml
-  initdata_sha384: 14ae7e6a6d42925b9918bb554c263c4b69aa5e548e13a8a052333f64cd8ca1b064490f23b4051ddab5be4a784cc00a38
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: gm4-26b-a4b-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/3c46bd40c4d5cd8ad8c6ffcf32fd2599361fe99b5749fea121b2323ae3cf9e3afc7b48b6fe4f085c87c8202035248b55.toml
-  initdata_sha384: 3c46bd40c4d5cd8ad8c6ffcf32fd2599361fe99b5749fea121b2323ae3cf9e3afc7b48b6fe4f085c87c8202035248b55
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: gptoss20b-l-gcp
-  provider: gcp
-  machine_type: a3-highgpu-1g
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/4a6f11e3c37f0818b688726d303c660c7b22137fba7bc03827460d46170320e10486850905a7d29d48bbb3c92a288df3.toml
-  initdata_sha384: 4a6f11e3c37f0818b688726d303c660c7b22137fba7bc03827460d46170320e10486850905a7d29d48bbb3c92a288df3
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: gptoss20b-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/9157bb6f6435ca831f1fdf994250ed9332cd2743bbae15e60bea40d304bfd6edafe24a4c546a03f8cbde654b5af4ce66.toml
-  initdata_sha384: 9157bb6f6435ca831f1fdf994250ed9332cd2743bbae15e60bea40d304bfd6edafe24a4c546a03f8cbde654b5af4ce66
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: gptoss20b-sg-l-gcp
-  provider: gcp
-  machine_type: a3-highgpu-1g
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/96fde674bdb76cd6768527017b3d5db8e97d20622edc362f2859cd255606ee39f93348348d3cbdaf30792f6704877626.toml
-  initdata_sha384: 96fde674bdb76cd6768527017b3d5db8e97d20622edc362f2859cd255606ee39f93348348d3cbdaf30792f6704877626
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: gptoss20b-sg-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/f0f6f6e6005751d968c1897ea654c8e834f55ef73591aea658316f45f0b7ea64548d534899c00a3a521911395d3ce6d0.toml
-  initdata_sha384: f0f6f6e6005751d968c1897ea654c8e834f55ef73591aea658316f45f0b7ea64548d534899c00a3a521911395d3ce6d0
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: ct2603-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/7b31c2049d6bc478d8269668e3e619a7d646a03a572bea88ce7350cc94fd9d7fbe98c47340e9a3427b3208b0102cf316.toml
-  initdata_sha384: 7b31c2049d6bc478d8269668e3e619a7d646a03a572bea88ce7350cc94fd9d7fbe98c47340e9a3427b3208b0102cf316
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: cta2605-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/b62310bfca2db9172cdeefc4d3d47ceea67e51e986716a908a48da1b1f20a3b2c6b8e514bd2312d53081b3aa73e63cd3.toml
-  initdata_sha384: b62310bfca2db9172cdeefc4d3d47ceea67e51e986716a908a48da1b1f20a3b2c6b8e514bd2312d53081b3aa73e63cd3
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: diarization-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/11d37482a4d8b41b65780f4c82643468dc60fe797739d1290cc3a901d61eeae9b766c65dd63ab5e6f2518b33d42590c5.toml
-  initdata_sha384: 11d37482a4d8b41b65780f4c82643468dc60fe797739d1290cc3a901d61eeae9b766c65dd63ab5e6f2518b33d42590c5
-  added: '2026-12-11'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: r5f-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/62599c8f320a78d2f3c2f7038caa02ea9d5f15e88120bc612bf9b1b958abbffd44b003dbd59b6f1724db2807bb2b4ba1.toml
-  initdata_sha384: 62599c8f320a78d2f3c2f7038caa02ea9d5f15e88120bc612bf9b1b958abbffd44b003dbd59b6f1724db2807bb2b4ba1
-  added: '2026-12-16'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: r5p-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/a2ffc03522f914e9166b2358f0fcc269f0598834c47a8eef5d83ec7b6ed8ea9eeecd868a8dcb45d0b7ea85c9c9ad83dc.toml
-  initdata_sha384: a2ffc03522f914e9166b2358f0fcc269f0598834c47a8eef5d83ec7b6ed8ea9eeecd868a8dcb45d0b7ea85c9c9ad83dc
-  added: '2026-12-16'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: mstr3-3b-r-l-gcp
-  provider: gcp
-  machine_type: a3-highgpu-1g
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/bd3b956bc6a1f33da2c46639ab8d47f01be10dd88a848d7cddfe870b649c8c16ee9945c1bbf15a8fdfd295374a248c4e.toml
-  initdata_sha384: bd3b956bc6a1f33da2c46639ab8d47f01be10dd88a848d7cddfe870b649c8c16ee9945c1bbf15a8fdfd295374a248c4e
-  added: '2026-12-16'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: mstr3-3b-r-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/822018bb076715ba65398406862ce0e9ee3bab6c8d4cb4592566344adbb82fcb916a6ffea614d88725f9316c5cba5eba.toml
-  initdata_sha384: 822018bb076715ba65398406862ce0e9ee3bab6c8d4cb4592566344adbb82fcb916a6ffea614d88725f9316c5cba5eba
-  added: '2026-12-16'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: qw3-4b-xl
-  provider: oci
-  machine_type: BM.GPU.B200.8
-  baremetal_spec:
-    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
-    gpus: 1
-    vcpus: 26.1
-    ram_gib: 386.25
-  initdata_file: initdata/434359bd254d708f0358e3030e5eed3d43ab2ce02fb48118643ba082d18486f80a545b9548c477a33a66d5abde6372d2.toml
-  initdata_sha384: 434359bd254d708f0358e3030e5eed3d43ab2ce02fb48118643ba082d18486f80a545b9548c477a33a66d5abde6372d2
-  added: '2026-12-17'
-  sources:
-  - 4a16ee2433cd028631b6acc459fc48ed08f7774d
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: gm4-31b-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/ccb19a4e846a33bd686bab01f59c7474a5cacc22c4aa50360e9ec3bc4f4649078dc25554eca41305c3e4d74eda97fc92.toml
-  initdata_sha384: ccb19a4e846a33bd686bab01f59c7474a5cacc22c4aa50360e9ec3bc4f4649078dc25554eca41305c3e4d74eda97fc92
-  added: '2026-12-17'
-  sources:
-  - 3725e86dc030e52cfe7fc29c9b8a4263802ad717
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
-- model: qw4-35b-a3b-l-azure
-  provider: azure
-  machine_type: Standard_NCC40ads_H100_v5
-  peerpod_spec:
-    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
-  initdata_file: initdata/c865339f5be24ffb3c433c737ef3703677d9059ea2bbed2670d2e8d383e460076c0a95fd2e2ae2cacc0f7545bb945140.toml
-  initdata_sha384: c865339f5be24ffb3c433c737ef3703677d9059ea2bbed2670d2e8d383e460076c0a95fd2e2ae2cacc0f7545bb945140
-  added: '2026-12-17'
-  sources:
-  - e83dd1bdda6a52f9b4be9259ee7566346b517421
 - model: e4-l-gcp
   provider: gcp
   machine_type: a3-highgpu-1g
@@ -549,7 +9,6 @@ targets:
   initdata_sha384: 5d1ac0e8c4e96ef230d24198286c3b80fc1106da7e485ee3e9e5ffb7abe10ef5fd44bef289c4e38cd647fe6a19f69537
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -562,7 +21,6 @@ targets:
   initdata_sha384: a5aa3de6e99e6f9c2b03d65384dc3dc1397dd821f8ce21d59a7789ff9aa4f4b8370c811ab5b5f284b58e16eacfb49609
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -575,7 +33,6 @@ targets:
   initdata_sha384: 563115fcf93e152f6ffcbcacd6b8b35d9e01aedcca21bfff842bb4a98dbd6554443aed8ccda7e1f36d021675386b5c12
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -588,7 +45,6 @@ targets:
   initdata_sha384: 9196b88fac778dd4c3b81f6062c7dd376a5010a08866d9ee3bcc72d9d62b87ac2332e587ed9b2cb1a50996401e65ec92
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -601,7 +57,6 @@ targets:
   initdata_sha384: 4d52a75b0483c4238c5ee91670f77847a1d6dae4e25edc4503eab4ed2ba857f502189ad84dfb183adcb9a83dfef05c99
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -614,7 +69,6 @@ targets:
   initdata_sha384: 3c8648f517cb600738667f061799491de5180d4fde66a29a4e495133203db6dabbcf840b54746e8da98a20f2012f1e35
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -627,7 +81,6 @@ targets:
   initdata_sha384: 094fed25be20c0e9e627ca41a61865a6172e46b64d11c58e9fd04ebf054f720957fdd9a7cb981e0c4a57dadfce047153
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -640,7 +93,6 @@ targets:
   initdata_sha384: 38ea15e135087c7046ea09693bfac26b8fd72e0c54eb60c1966da79c1fe919824f3d5db12b8280fb4335957b45312df3
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -653,7 +105,6 @@ targets:
   initdata_sha384: 07b67539cbf52277a036f649d7b4ff9fc7355d9d04ca1e562475248423774a872661088b9ee4bea699597a128e711f68
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -666,7 +117,6 @@ targets:
   initdata_sha384: b6610c1bb80def2836ef0974ef426a803f2dccfe476c511fe5a8aa523d4a9c3beeb638ff20447a92d230770754a62a78
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -679,7 +129,6 @@ targets:
   initdata_sha384: e1669aa99da56d23966dcf20723c4dc6f8e74fac1cff04e7d597cf4b271a19f656fccf8793fcbe52f6666febe2d33c8b
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -692,7 +141,6 @@ targets:
   initdata_sha384: ddcaf42043e8b40ba74a31e96b27f22a2d7f80665d5dc462545d78972e2f961fb63ab3276c9d797399ef615c65d1fca9
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -705,7 +153,6 @@ targets:
   initdata_sha384: 36346d4aeaf14fa41ce3434da88ebbfb6ed0b6b70251fe7503fbff9ad0f2c2827b30d8ee876512e7728a9367cc4f72ab
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -718,7 +165,6 @@ targets:
   initdata_sha384: d052ef4dcf240d6e4ea7f1438bb41698b37e1fe6ffbf9bac0e6e1ec831e8f7a640f8b1557ca6c3a0d8e304d46b8e6f7e
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -731,7 +177,6 @@ targets:
   initdata_sha384: 1440e82e11fb34f7d8c4ffb496a51fc68ee3f539fb2518dad06fc55f5340a4e3bf485fedb8c35d20d44e8b598e31b03e
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -744,7 +189,6 @@ targets:
   initdata_sha384: b8087b5c8b08b676403f5662e2ce6e64099dbd0b41b07ff1f0e8c3402c25d3d7e344d92ac25a85dd68d8dda8047435c5
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -757,7 +201,6 @@ targets:
   initdata_sha384: b11e14ab8d58fd6521a30addcf4bd7302bd0cc379c92032e615ada0a966245c4a544d678da032681f6c0220a1389f749
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -770,7 +213,6 @@ targets:
   initdata_sha384: 6476cfcd37693d14b809a08182d6e0ed441969d2668c0c3f6153fcaf203934c2b35954ce15d575b3515cb1078fff5ed6
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -783,7 +225,6 @@ targets:
   initdata_sha384: 10930a1a4385d04e372d18950f15e7938b94a9df1c8236954501c254e638df5cdae9fc48d2a3c0bbd4d0c3225b185841
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -799,7 +240,6 @@ targets:
   initdata_sha384: 3c300c3844c97628fc0a0bb5594d512b58f6b47825408a074d0aa624beb726f6d018f5475089d81e8ee1daf432eae63f
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -812,7 +252,6 @@ targets:
   initdata_sha384: 29408a3ac8580d216166fd7a875c676ce173b966f2b7125a9ddacc93a3f132aa7254ec9c8ba950e24108ba5441f3b3eb
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -825,7 +264,6 @@ targets:
   initdata_sha384: cd0f0dfe33c0bb0ac02dc29a91378782872c38d45134c02a39be05445c9c8080af887af7bbea0ac07fa8ae3fe476a2a2
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -838,7 +276,6 @@ targets:
   initdata_sha384: 7640ddea20c68b74c19cc5823be5c6c22134622d818f8a8d8dfa3e75c46164056cb0fb45efa09815cd795c6c726e9d1d
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -851,7 +288,6 @@ targets:
   initdata_sha384: 26c4e383162b16b860605795713598759de78238578acd5fdaf512fd85facad0a2b1f55f6db798c17ba81a0b02d18378
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -864,7 +300,6 @@ targets:
   initdata_sha384: f8a4bc9f214139695e30e118ac7099d4174a3b10daf06e0add288a7e0628620b907e32804b2d26f49938b79a0ad582b4
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -877,7 +312,6 @@ targets:
   initdata_sha384: 9b8b3856fcef61be528dd50bfa6c0457f6fbe3bfa8fe562a7eb8dfc71922e213ec2d2573c30760568392e9fb045f1932
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -890,7 +324,6 @@ targets:
   initdata_sha384: 36b93f8a8985882824b1e3affab3f4d3914a7debda02da0223b492fa684c0086e225c2afab0bb9a56c1031b8f91a7ed3
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
 - model: qw38-27b-l-azure
   provider: azure
@@ -901,7 +334,6 @@ targets:
   initdata_sha384: 434b361ddf8290ca3e6660ab27502daa28c7a222cb41ca5cc1afc8e7f1d8dff70df25391073ec98daaff2a5fb650fd85
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
 - model: qw4-35b-a3b-l-azure
   provider: azure
@@ -912,7 +344,6 @@ targets:
   initdata_sha384: 8fa641130d09982b42bbe78bbfa24faa7510f9d227802088a4423803e9f484aa8f331c85ac3a5a88238d1c25bb692a01
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
 - model: mstr3-3b-r-l-gcp
   provider: gcp
@@ -923,7 +354,6 @@ targets:
   initdata_sha384: 74c1915244507ad8918be84c4548fe513231f67233f61b4280e54c05e4c0460daf798dc1a78674238c048e1bc11d114d
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -936,7 +366,6 @@ targets:
   initdata_sha384: aea9f5fd0b077301c497c1f48b502037ace998e49cf2ed8d73e33bcdb89dc7f763f8a4b5e1748626910c44f6cc62db37
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -949,7 +378,6 @@ targets:
   initdata_sha384: f841f4cfc804ad4b62ccb0dc6941d1022f66e8104a78c055feca8babb933160b74e061a2d2f362a6b65601f535f3a4f1
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -962,7 +390,6 @@ targets:
   initdata_sha384: 8564c5d122fce97f46a61b57a70523c9e1c01b910ebcf49bc68b6fd3e7af04342535a52720c2f265b8581fff5da5985e
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -975,7 +402,6 @@ targets:
   initdata_sha384: 2f4b9850dbfaf37fbc9f3b015bc7b428e8bd3814d7ef883e3da554744e3cfa6aeaf85b8bc3eec8312439bbd7c0e36707
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -988,7 +414,6 @@ targets:
   initdata_sha384: 2db3102292eccae061b50285c6024c29d824a3f6a487d7999d0136c0eac5f266393a433421ac805a7a27b8d1394cf57c
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -1001,7 +426,6 @@ targets:
   initdata_sha384: 42c53fdf7085ed2381e1f617523d437f8259ab4500b2db62cf90dc55e00f144d6cff74b958da2644871b13e62b7dbddc
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
 - model: gm4-26b-a4b-l-gcp
   provider: gcp
@@ -1012,7 +436,6 @@ targets:
   initdata_sha384: 215cbe9a68538f3f9fa14bf9d9c9123703dffec529e52d87d0983e3eecd292021ae822783a3c9f06d2b84d3805091b1d
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
 - model: gm4-26b-a4b-l-azure
   provider: azure
@@ -1023,7 +446,6 @@ targets:
   initdata_sha384: 4a9e98bfaec744cbabb437b6dddcff9b4eaed2cd99bb98e9d08bab4890ef6fce2486d0da8c9fc53a4224785eb0f039fa
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
 - model: gptoss20b-l-gcp
   provider: gcp
@@ -1034,7 +456,6 @@ targets:
   initdata_sha384: 5d04e9776fb99ab1ae9646dbe54d0abf1af819b73212529309a5692d7524d35c76df19725c7a6aac2609c4f6b14021cb
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -1047,7 +468,6 @@ targets:
   initdata_sha384: e7ac8200bd7ab3d65bf9af5a046ef97750f364c9f5e1c6879e4b2a8bc40a0b64f83c5acd16887c1fc6ebfeadb3e66a6d
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -1060,7 +480,6 @@ targets:
   initdata_sha384: 0ecf4603da6e53da3c15264c0136f1a6d76718650e31dd3eaff60fc09281de6df17b7bf6b8599082ab80f86bdc6b1aef
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -1073,7 +492,6 @@ targets:
   initdata_sha384: 2ce6f3dd370af149b0d7dc5a8710dde4e1f9c83012386fe642b42cc0bc6be3069a22a2256618f08f1338647a2099fd08
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -1086,7 +504,6 @@ targets:
   initdata_sha384: 4d68cacf28f3ce63b86e9c358ab081134828ed92acd4901671a48e549cfb61d30880c4f89bc62455bc8ea8ba1dc93154
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -1099,7 +516,6 @@ targets:
   initdata_sha384: eb4edba4f61eee9188191073080cb4c5f34fe54dca2135d7a8f6f609a7a6f2a8c1e92ac52de774151e383de85704bfe9
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
@@ -1112,7 +528,6 @@ targets:
   initdata_sha384: a4ab719303661577ea6edc5fc440a56166018f4bb90ffe6b13c0c69372fd439beccb26576d1c9726493337518f47d58d
   added: '2026-12-17'
   sources:
-  - 1c180423a89c9ef33923145f342c026ebda32666
   - 33c90994a75881988dbd513d7090879440f162bf
   - 9f044d2e6a35f677883ef6738351df6a8cd58b4a
   - 9f1969c0c7f7b704c92939f18cd9bb917dfe40d5
