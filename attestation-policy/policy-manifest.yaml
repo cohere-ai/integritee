@@ -621,6 +621,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: e4-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -633,6 +634,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: e5f-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -645,6 +647,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: e5p-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -657,6 +660,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: r4f-l-gcp
   provider: gcp
   machine_type: a3-highgpu-1g
@@ -669,6 +673,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: r4f-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -681,6 +686,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: r4p-l-gcp
   provider: gcp
   machine_type: a3-highgpu-1g
@@ -693,6 +699,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: r4p-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -705,6 +712,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: r5f-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -717,6 +725,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: r5p-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -729,6 +738,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: cvp4-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -741,6 +751,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: cat2508rws-l-gcp
   provider: gcp
   machine_type: a3-highgpu-1g
@@ -753,6 +764,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: cat2508rws-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -765,6 +777,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: cmp-l-gcp
   provider: gcp
   machine_type: a3-highgpu-1g
@@ -777,6 +790,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: cmp-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -789,6 +803,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: p51-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -801,6 +816,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: nmc2606-l-gcp
   provider: gcp
   machine_type: a3-highgpu-1g
@@ -813,6 +829,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: nmc2606-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -825,6 +842,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: qw3-4b-l-gcp
   provider: gcp
   machine_type: a3-highgpu-1g
@@ -837,6 +855,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: qw3-4b-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -849,6 +868,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: qw3-4b-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -864,6 +884,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: qw3-5-4b-l-gcp
   provider: gcp
   machine_type: a3-highgpu-1g
@@ -876,6 +897,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: qw3-5-4b-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -888,6 +910,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: qw3-5-35b-a3b-l-gcp
   provider: gcp
   machine_type: a3-highgpu-1g
@@ -900,6 +923,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: qw3-5-35b-a3b-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -912,6 +936,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: qw36-27b-l-gcp
   provider: gcp
   machine_type: a3-highgpu-1g
@@ -924,6 +949,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: qw36-27b-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -936,6 +962,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: qw38-27b-l-gcp
   provider: gcp
   machine_type: a3-highgpu-1g
@@ -948,6 +975,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: qw38-27b-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -960,6 +988,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: qw4-35b-a3b-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -972,6 +1001,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: mstr3-3b-r-l-gcp
   provider: gcp
   machine_type: a3-highgpu-1g
@@ -984,6 +1014,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: mstr3-3b-r-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -996,6 +1027,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: dvs2-24b-l-gcp
   provider: gcp
   machine_type: a3-highgpu-1g
@@ -1008,6 +1040,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: dvs2-24b-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -1020,6 +1053,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: phi4m-l-gcp
   provider: gcp
   machine_type: a3-highgpu-1g
@@ -1032,6 +1066,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: phi4m-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -1044,6 +1079,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: gm4-31b-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -1068,6 +1104,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: gm4-26b-a4b-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -1080,6 +1117,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: gptoss20b-l-gcp
   provider: gcp
   machine_type: a3-highgpu-1g
@@ -1092,6 +1130,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: gptoss20b-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -1104,6 +1143,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: gptoss20b-sg-l-gcp
   provider: gcp
   machine_type: a3-highgpu-1g
@@ -1116,6 +1156,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: gptoss20b-sg-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -1128,6 +1169,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: ct2603-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -1140,6 +1182,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: cta2605-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -1152,6 +1195,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: diarization-l-azure
   provider: azure
   machine_type: Standard_NCC40ads_H100_v5
@@ -1164,6 +1208,7 @@ targets:
   - 37b29f0f40c85e021c50a22b5836f24f0ccee98c
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: dsv41f1214-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1178,6 +1223,7 @@ targets:
   sources:
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: gm4-31b-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1192,6 +1238,7 @@ targets:
   sources:
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: gptoss20b-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1206,6 +1253,7 @@ targets:
   sources:
   - 24a480e26f3fce96794f353f393580f66e783844
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: e4-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1219,6 +1267,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: e5f-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1232,6 +1281,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: e5p-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1245,6 +1295,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: r4f-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1258,6 +1309,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: r4p-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1271,6 +1323,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: r5f-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1284,6 +1337,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: r5p-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1297,6 +1351,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: cvp3-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1310,6 +1365,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: cvp4-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1323,6 +1379,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: ca2503-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1336,6 +1393,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: car2508-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1349,6 +1407,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: cav2507-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1362,6 +1421,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: cat2508-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1375,6 +1435,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: cmp-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1388,6 +1449,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: p51-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1401,6 +1463,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: c4nl2601-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1414,6 +1477,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: nmc2606-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1427,6 +1491,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: nst2609-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1440,6 +1505,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: qw3-5-4b-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1453,6 +1519,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: qw3-5-35b-a3b-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1466,6 +1533,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: qw36-27b-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1479,6 +1547,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: qw38-27b-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1492,6 +1561,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: qw4-35b-a3b-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1505,6 +1575,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: n3u-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1518,6 +1589,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: mstr3-3b-r-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1531,6 +1603,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: dvs2-24b-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1544,6 +1617,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: dsv4f0423-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1557,6 +1631,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: dsv4f0731-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1570,6 +1645,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: dsv41f-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1583,6 +1659,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: glm53f-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1596,6 +1673,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: mm26f-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1609,6 +1687,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: mm26p-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1622,6 +1701,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: phi4m-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1635,6 +1715,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: gm4-26b-a4b-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1648,6 +1729,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: tgm-27b-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1661,6 +1743,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: tgm-4b-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1674,6 +1757,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: tgm-12b-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1687,6 +1771,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: gptoss20b-sg-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1700,6 +1785,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: ct2603-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1713,6 +1799,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: cta2605-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1726,6 +1813,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: ct-2-0-nano-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1739,6 +1827,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: ct-2-0-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1752,6 +1841,7 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
 - model: diarization-xl
   provider: oci
   machine_type: BM.GPU.B200.8
@@ -1765,3 +1855,14 @@ targets:
   added: '2026-12-23'
   sources:
   - bf077bf20af87659dd47a3428c3ffe853e12f9bb
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
+- model: gm4-31b-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/3a390490351954f36b24ddd3d77b1d2511788020b000dd6e8f844e5e1ec1ad6a55538deece59af14b38fe2d51cb7d7cf.toml
+  initdata_sha384: 3a390490351954f36b24ddd3d77b1d2511788020b000dd6e8f844e5e1ec1ad6a55538deece59af14b38fe2d51cb7d7cf
+  added: '2026-12-23'
+  sources:
+  - b943c938edcb2be4edc904a1e6e60736b5bfc640
