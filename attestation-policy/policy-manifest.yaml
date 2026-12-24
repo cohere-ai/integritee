@@ -2309,3 +2309,1415 @@ targets:
   added: '2026-12-24'
   sources:
   - c80a507b2e69fbdb011c64e0f18c33a70acf244c
+- model: e4-l-gcp
+  provider: gcp
+  machine_type: a3-highgpu-1g
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/4b54aa0bf187ceae0b3e7b016f3d8ac46cf2d1a8c2c7a7dd53a21b2f5cc85825d4244c405bc2a20da297a63a47476c20.toml
+  initdata_sha384: 4b54aa0bf187ceae0b3e7b016f3d8ac46cf2d1a8c2c7a7dd53a21b2f5cc85825d4244c405bc2a20da297a63a47476c20
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: e4-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/d36b859b949eb03a8f9be1f01758fb3340d79a55e55f6a18f85890d9bbfba4ccd105392dd2b5f199c58cc0cf2f3f118f.toml
+  initdata_sha384: d36b859b949eb03a8f9be1f01758fb3340d79a55e55f6a18f85890d9bbfba4ccd105392dd2b5f199c58cc0cf2f3f118f
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: e4-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/dde8751c733bda1d2317b5cd9988cdced0283b546f6a4deb18a3022fd2080a13e697c5be13f5ab66be243cd96526d003.toml
+  initdata_sha384: dde8751c733bda1d2317b5cd9988cdced0283b546f6a4deb18a3022fd2080a13e697c5be13f5ab66be243cd96526d003
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: e5f-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/f7179a60bc552853728fbefb628e0f284f870a8250ee84f3256ecb3092261cfa9a52221f85d158e2a2a71062d01b6359.toml
+  initdata_sha384: f7179a60bc552853728fbefb628e0f284f870a8250ee84f3256ecb3092261cfa9a52221f85d158e2a2a71062d01b6359
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: e5f-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/5077ddcd0c464264b16afbd20e225eb7d8e03ec1a0dac360e9fb81fa63ca3e3050ebcea42841f3b278dbdf2723950d62.toml
+  initdata_sha384: 5077ddcd0c464264b16afbd20e225eb7d8e03ec1a0dac360e9fb81fa63ca3e3050ebcea42841f3b278dbdf2723950d62
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: e5p-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/14b87edf534ddf0964e01740759cc35a46142ef25dae17f7e3b17497bdcc9cf676306129ca22b5725885d7a17e673d84.toml
+  initdata_sha384: 14b87edf534ddf0964e01740759cc35a46142ef25dae17f7e3b17497bdcc9cf676306129ca22b5725885d7a17e673d84
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: e5p-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/424c3a53a29c9c5f335e2156cada8ac8d776fdbeecf7d30917ca4da9037bc238d1ecdca8db8c5ce650c2931472fe8432.toml
+  initdata_sha384: 424c3a53a29c9c5f335e2156cada8ac8d776fdbeecf7d30917ca4da9037bc238d1ecdca8db8c5ce650c2931472fe8432
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: e3p-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/21c13b4af7f65d16889bb7a7b9719c78447f18914f7c29a96b30c7b31bb3fe3390707f3fbe30356848c1e955fcb2ce4f.toml
+  initdata_sha384: 21c13b4af7f65d16889bb7a7b9719c78447f18914f7c29a96b30c7b31bb3fe3390707f3fbe30356848c1e955fcb2ce4f
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: e3m-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/b844b27196912053c31cda1afd20fc594e71a4ded4e637d98c482e9333f217d8517cdcc9baa33b3ec0c5ef0770aa2697.toml
+  initdata_sha384: b844b27196912053c31cda1afd20fc594e71a4ded4e637d98c482e9333f217d8517cdcc9baa33b3ec0c5ef0770aa2697
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: r35-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/ff47e277bcb1b8c2bb25f2b0aa77fb4a9f0f4aca9b26768de369fe6368ad3466dbd41bb0b824196ed05e56591148fe3a.toml
+  initdata_sha384: ff47e277bcb1b8c2bb25f2b0aa77fb4a9f0f4aca9b26768de369fe6368ad3466dbd41bb0b824196ed05e56591148fe3a
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: r4f-l-gcp
+  provider: gcp
+  machine_type: a3-highgpu-1g
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/d1bc62c6020704cbfd9f71a1c7da29d628e4dda318f9f1284b392e5c1b4fed0aa8f863e3fd45be396e30ca8b0aa963b6.toml
+  initdata_sha384: d1bc62c6020704cbfd9f71a1c7da29d628e4dda318f9f1284b392e5c1b4fed0aa8f863e3fd45be396e30ca8b0aa963b6
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: r4f-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/9294eae10a0df63a073768e8d34e9fa80df6953f334ca6aa8ea365858115b648215aa6346c0fdd34f599e2ca313d64f6.toml
+  initdata_sha384: 9294eae10a0df63a073768e8d34e9fa80df6953f334ca6aa8ea365858115b648215aa6346c0fdd34f599e2ca313d64f6
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: r4f-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/d3a3278509cd18d5027d6e853093d0ea2ce320b35e19e01460cde5168ce3ea778d03452f295dd47ca9bf25af68a514b1.toml
+  initdata_sha384: d3a3278509cd18d5027d6e853093d0ea2ce320b35e19e01460cde5168ce3ea778d03452f295dd47ca9bf25af68a514b1
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: r4p-l-gcp
+  provider: gcp
+  machine_type: a3-highgpu-1g
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/284df4ba8856847c0401b6def65aad46828cfed37222d9125eeeedefbb8257eb77a934f9b7a143c77efa78d2e44971fd.toml
+  initdata_sha384: 284df4ba8856847c0401b6def65aad46828cfed37222d9125eeeedefbb8257eb77a934f9b7a143c77efa78d2e44971fd
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: r4p-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/3373b01655f463a75294631980a790429944d772d2c28cef44394061972d56ef1de39623f7520d3ee3c0cf548bd7dd5f.toml
+  initdata_sha384: 3373b01655f463a75294631980a790429944d772d2c28cef44394061972d56ef1de39623f7520d3ee3c0cf548bd7dd5f
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: r4p-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/7e26cb1c7c975b4ea51af519fb26707232197b0670f0f71ec58061a1c77eda3f80aeeeea04778f3d9b8205dc06a83717.toml
+  initdata_sha384: 7e26cb1c7c975b4ea51af519fb26707232197b0670f0f71ec58061a1c77eda3f80aeeeea04778f3d9b8205dc06a83717
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: r5f-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/b85ec5c32ecf7093c24e5d151e05fa7b51e046689ef4363993237028b2491fd63f3b49b6f287a5074336133698fc73b5.toml
+  initdata_sha384: b85ec5c32ecf7093c24e5d151e05fa7b51e046689ef4363993237028b2491fd63f3b49b6f287a5074336133698fc73b5
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: r5f-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/69c0f91f8cb34553cbf3187bb43dd5c43ad574b3e4fdf877c03d603a5d131a30e2881c19950d7a439e0e184c30f9c2fe.toml
+  initdata_sha384: 69c0f91f8cb34553cbf3187bb43dd5c43ad574b3e4fdf877c03d603a5d131a30e2881c19950d7a439e0e184c30f9c2fe
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: r5p-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/12bb3dd57db6fd528effc046abb1574f25fa734bb909962652205dfdf4c50b2f9e6cbc32db8f4cbc901ecd789cf1011b.toml
+  initdata_sha384: 12bb3dd57db6fd528effc046abb1574f25fa734bb909962652205dfdf4c50b2f9e6cbc32db8f4cbc901ecd789cf1011b
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: r5p-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/1cd657fe584e443510b445cdf245b4133d6e87caba3314c5cda70bcc405364b332ee20b84ebd3b119e21accddf96bb2c.toml
+  initdata_sha384: 1cd657fe584e443510b445cdf245b4133d6e87caba3314c5cda70bcc405364b332ee20b84ebd3b119e21accddf96bb2c
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: s1-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/eeead2ab10f8151e42d671f3fa6157db21e67173fe0ec6669bbc0a0008554f7e8edeb36d5da53020a225725779b049e5.toml
+  initdata_sha384: eeead2ab10f8151e42d671f3fa6157db21e67173fe0ec6669bbc0a0008554f7e8edeb36d5da53020a225725779b049e5
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: s1m-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/da5ffbbf284de28d2d7a64e1a7199da5984214be206ddc4b3e9f7cdcdc9cac2e15e12c47f744970e4a0cdf0e072ad0be.toml
+  initdata_sha384: da5ffbbf284de28d2d7a64e1a7199da5984214be206ddc4b3e9f7cdcdc9cac2e15e12c47f744970e4a0cdf0e072ad0be
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: cvp3-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/da8042c5732de692fc829872e60e810f570c1e35fa3a05069a0fcdfca8b4f28be4db4b6dd69e6ddae6c86dd0f7a3fa2b.toml
+  initdata_sha384: da8042c5732de692fc829872e60e810f570c1e35fa3a05069a0fcdfca8b4f28be4db4b6dd69e6ddae6c86dd0f7a3fa2b
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: cvp4-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/bcf24ab23a14f46f036f4fff389b3bf0db909fd5b26753b1e9fcb5ae6428af69e31cae9b9e2d326b73dc16d396f069ac.toml
+  initdata_sha384: bcf24ab23a14f46f036f4fff389b3bf0db909fd5b26753b1e9fcb5ae6428af69e31cae9b9e2d326b73dc16d396f069ac
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: cvp4-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/2b1f79546a5aa06ffa5fba60b632c4b9a13e37bbd05e11f8b1cc8baf51999256f14418df6dc6277c3ef809687f87fb7a.toml
+  initdata_sha384: 2b1f79546a5aa06ffa5fba60b632c4b9a13e37bbd05e11f8b1cc8baf51999256f14418df6dc6277c3ef809687f87fb7a
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: ca2503-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 2
+    vcpus: 50.1
+    ram_gib: 770.25
+  initdata_file: initdata/35cf2b90e690999dd6363b46e152035fe61dd02d4254a222c72368a4619832a9b022a143b4b9c788783b0ac2da93bb8f.toml
+  initdata_sha384: 35cf2b90e690999dd6363b46e152035fe61dd02d4254a222c72368a4619832a9b022a143b4b9c788783b0ac2da93bb8f
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: car2508-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 4
+    vcpus: 98.1
+    ram_gib: 1538.25
+  initdata_file: initdata/eab17eaf97536e17a63b2220d2ec7159997e3b6e9001aa8a563095d02b1a2f45231530f8993f6f45d345fa518197c8e7.toml
+  initdata_sha384: eab17eaf97536e17a63b2220d2ec7159997e3b6e9001aa8a563095d02b1a2f45231530f8993f6f45d345fa518197c8e7
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: cav2507-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 2
+    vcpus: 50.1
+    ram_gib: 770.25
+  initdata_file: initdata/3022d15b11b4aea857056ad99a31f0542cc4136d5fa730c124f4ed85e9e7426301323ff2be60cb03c3a54a90d3c3fc78.toml
+  initdata_sha384: 3022d15b11b4aea857056ad99a31f0542cc4136d5fa730c124f4ed85e9e7426301323ff2be60cb03c3a54a90d3c3fc78
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: cat2508rws-l-gcp
+  provider: gcp
+  machine_type: a3-highgpu-1g
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/8d328255585c8e89fabc23b467e295f1182aa83e21dd075ab56cf596c0132016057925ca334789a49c1c02fa31ddb4f7.toml
+  initdata_sha384: 8d328255585c8e89fabc23b467e295f1182aa83e21dd075ab56cf596c0132016057925ca334789a49c1c02fa31ddb4f7
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: cat2508rws-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/1889daf25095670d065e1d1fe846f41b6deface9a2251f50901e07eaad05e2b3d5ec29b204c598a9d31fbac94c12bbef.toml
+  initdata_sha384: 1889daf25095670d065e1d1fe846f41b6deface9a2251f50901e07eaad05e2b3d5ec29b204c598a9d31fbac94c12bbef
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: cat2508-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 2
+    vcpus: 50.1
+    ram_gib: 770.25
+  initdata_file: initdata/bfce68619a6f6b59ab009901eb31217171c2ed54ff58da87548095f6af1ea32af939fdda23b00f2c6fda2980142b87f4.toml
+  initdata_sha384: bfce68619a6f6b59ab009901eb31217171c2ed54ff58da87548095f6af1ea32af939fdda23b00f2c6fda2980142b87f4
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: cap2605-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 4
+    vcpus: 98.1
+    ram_gib: 1538.25
+  initdata_file: initdata/9879a2cc941e20006ce52efb81eb402645423b7f7ee453b0ae57bc7c13143a0bca8dc9eb31adbc93576db5b550ab978a.toml
+  initdata_sha384: 9879a2cc941e20006ce52efb81eb402645423b7f7ee453b0ae57bc7c13143a0bca8dc9eb31adbc93576db5b550ab978a
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: cmp-l-gcp
+  provider: gcp
+  machine_type: a3-highgpu-1g
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/2ea2e8a48989aa119376df978c58c21ac404b96223d6de613943b4badfe02a98e2865c8e864ff69bf0bd11d8472884f2.toml
+  initdata_sha384: 2ea2e8a48989aa119376df978c58c21ac404b96223d6de613943b4badfe02a98e2865c8e864ff69bf0bd11d8472884f2
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: cmp-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/6c67610a56fb7eafb1ef6aa6c32ebdbc873cccfc216869943094855e86be84458f9f5359ab4dbe057e7c51299fdccd41.toml
+  initdata_sha384: 6c67610a56fb7eafb1ef6aa6c32ebdbc873cccfc216869943094855e86be84458f9f5359ab4dbe057e7c51299fdccd41
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: cmp-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/c779910a1ef635dc048b5ad3bda3fcc0788c0053b5c1dcd18c23bff1255c5e4b94a55cd7d2fe914d85fbbd7457bfc28f.toml
+  initdata_sha384: c779910a1ef635dc048b5ad3bda3fcc0788c0053b5c1dcd18c23bff1255c5e4b94a55cd7d2fe914d85fbbd7457bfc28f
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: p51-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/54ff2bad92291cd312c0638a053138762061126cec4f521183366d211d8548d455b7f2f1b5b7280047e92d96f6c32b36.toml
+  initdata_sha384: 54ff2bad92291cd312c0638a053138762061126cec4f521183366d211d8548d455b7f2f1b5b7280047e92d96f6c32b36
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: p51-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/f7fdd21a09548bbca34daa37402d81a3ba19213ab67b24d58ccb949d75069c29350a6034f12b35950e06a5ec196f9db1.toml
+  initdata_sha384: f7fdd21a09548bbca34daa37402d81a3ba19213ab67b24d58ccb949d75069c29350a6034f12b35950e06a5ec196f9db1
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: c4nl2601-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 2
+    vcpus: 50.1
+    ram_gib: 770.25
+  initdata_file: initdata/9e2c172b2d4be0f9518de8b6f04108c50d25efcc73efa12ff625d43d69f72ac7242c0a1077f6b3eab0eb7e4903c255c1.toml
+  initdata_sha384: 9e2c172b2d4be0f9518de8b6f04108c50d25efcc73efa12ff625d43d69f72ac7242c0a1077f6b3eab0eb7e4903c255c1
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: nmc2606-l-gcp
+  provider: gcp
+  machine_type: a3-highgpu-1g
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/0091f39ae343e9184422cf6e37a069ba3edddfd53cba7505c1e6a2b48dd88edf7b16d1f3abc57e079f5a3f7a620fa74e.toml
+  initdata_sha384: 0091f39ae343e9184422cf6e37a069ba3edddfd53cba7505c1e6a2b48dd88edf7b16d1f3abc57e079f5a3f7a620fa74e
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: nmc2606-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/59b88c0067c0acdfaa09dc63d6b93530d165dd3f23bdcf4b07cc95707f86c17aa1f6be255fea1b395e0c97da69388c59.toml
+  initdata_sha384: 59b88c0067c0acdfaa09dc63d6b93530d165dd3f23bdcf4b07cc95707f86c17aa1f6be255fea1b395e0c97da69388c59
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: nmc2606-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/013569785da4ff83518bf7cea39f10b3964d9c7518c59ad23be23a336a6f201a4888c465e42eae6e6ea895bc4a324493.toml
+  initdata_sha384: 013569785da4ff83518bf7cea39f10b3964d9c7518c59ad23be23a336a6f201a4888c465e42eae6e6ea895bc4a324493
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: nmb-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/20faffa1ecb2c9c6303e5fbcaacd1bb47123f7443bd5d745438a9798604a1810a4f146dec0712e610aa3ca14e0dbf2ca.toml
+  initdata_sha384: 20faffa1ecb2c9c6303e5fbcaacd1bb47123f7443bd5d745438a9798604a1810a4f146dec0712e610aa3ca14e0dbf2ca
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: nm-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/ab91fbcb0f58c18190572c2a997fbc0961708916398925ed3b7cc1b8ae9b12dc345642f7a1f2101c0e7e64e196ce1f3f.toml
+  initdata_sha384: ab91fbcb0f58c18190572c2a997fbc0961708916398925ed3b7cc1b8ae9b12dc345642f7a1f2101c0e7e64e196ce1f3f
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: nst2609-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/1cc8eb99352028d606b8933742979b03ae810cc07dfbffdfb3d3bdc2281631ed5939219d7497529ead0aea31dacfc1c1.toml
+  initdata_sha384: 1cc8eb99352028d606b8933742979b03ae810cc07dfbffdfb3d3bdc2281631ed5939219d7497529ead0aea31dacfc1c1
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: btp-fp8-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/d413e03534a3d741886e0dbec8f91b962835f42b517d27f1ab8990aa4d6ecb8a9fea0d7b437e03af9d7598ddcffa92e3.toml
+  initdata_sha384: d413e03534a3d741886e0dbec8f91b962835f42b517d27f1ab8990aa4d6ecb8a9fea0d7b437e03af9d7598ddcffa92e3
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: c4t2d-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/6623a27113955190a636d2479b105244b4621769fca5b73c4bf46bedc11eb35570e98afabfe500c23945f6932bea45a1.toml
+  initdata_sha384: 6623a27113955190a636d2479b105244b4621769fca5b73c4bf46bedc11eb35570e98afabfe500c23945f6932bea45a1
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: c4t2a-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 2
+    vcpus: 50.1
+    ram_gib: 770.25
+  initdata_file: initdata/d742c1c9b57875be57a9b7bc82096921080972ec61d3fa5ac42db7c18a98ed5a07a56b20b07c6d23bd4236251bef89fc.toml
+  initdata_sha384: d742c1c9b57875be57a9b7bc82096921080972ec61d3fa5ac42db7c18a98ed5a07a56b20b07c6d23bd4236251bef89fc
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: c4t2b-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 2
+    vcpus: 50.1
+    ram_gib: 770.25
+  initdata_file: initdata/bcdd1b2f2bfd323ef1f03b4fa11d505c654facbfe6d5c289b78bc076977897cca9be5d07893e62771aea6ffd51bc30f7.toml
+  initdata_sha384: bcdd1b2f2bfd323ef1f03b4fa11d505c654facbfe6d5c289b78bc076977897cca9be5d07893e62771aea6ffd51bc30f7
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: c4t2g-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 4
+    vcpus: 98.1
+    ram_gib: 1538.25
+  initdata_file: initdata/ed0437fa3483a5f454a4b31c441d864494a1c764fb8f4a4584b69eac0b85a577c9908e315781187601d758a13f4ccba1.toml
+  initdata_sha384: ed0437fa3483a5f454a4b31c441d864494a1c764fb8f4a4584b69eac0b85a577c9908e315781187601d758a13f4ccba1
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: headweri-60-fp8-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 2
+    vcpus: 50.1
+    ram_gib: 770.25
+  initdata_file: initdata/e3462cc53808a3c73493b5ffab6a3a5fb74e274badedf596b68918b74d015cb3903acca33cd01a0ffb7af59ab7d3d470.toml
+  initdata_sha384: e3462cc53808a3c73493b5ffab6a3a5fb74e274badedf596b68918b74d015cb3903acca33cd01a0ffb7af59ab7d3d470
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: nra-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 2
+    vcpus: 50.1
+    ram_gib: 770.25
+  initdata_file: initdata/9252007a6f6ad51d82197612d66da910d6063e28e52342c93c5e85773b41642737baebbdeb5680b8accc73b27f3aa5e5.toml
+  initdata_sha384: 9252007a6f6ad51d82197612d66da910d6063e28e52342c93c5e85773b41642737baebbdeb5680b8accc73b27f3aa5e5
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: nr2504-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 2
+    vcpus: 50.1
+    ram_gib: 770.25
+  initdata_file: initdata/520dabf7067baf795f74d0d07897ec1bead932c99ff66cb73028075a60e4d7d6d8814cd92757d8217615b7e55de8df89.toml
+  initdata_sha384: 520dabf7067baf795f74d0d07897ec1bead932c99ff66cb73028075a60e4d7d6d8814cd92757d8217615b7e55de8df89
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: qw3-4b-l-gcp
+  provider: gcp
+  machine_type: a3-highgpu-1g
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/e2930040c7be68941fcf8dcebefd8a07cda417304c6cec244dd40d670ae771c74a51ac85ff278407fd9c2613e0ced1d8.toml
+  initdata_sha384: e2930040c7be68941fcf8dcebefd8a07cda417304c6cec244dd40d670ae771c74a51ac85ff278407fd9c2613e0ced1d8
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: qw3-4b-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/b3511052de39fafffb9ba614ca8377597967d7f1c8121c932473802f9fefdc897a09b2d87bc58a812de4a4499e20dd21.toml
+  initdata_sha384: b3511052de39fafffb9ba614ca8377597967d7f1c8121c932473802f9fefdc897a09b2d87bc58a812de4a4499e20dd21
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: qw3-4b-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/38d32877c7fa98e017dd5599266285fe06be7a307458774b723df078a0ca1a694d9b4f20ab3bf2d5813bcbe4ad5c5129.toml
+  initdata_sha384: 38d32877c7fa98e017dd5599266285fe06be7a307458774b723df078a0ca1a694d9b4f20ab3bf2d5813bcbe4ad5c5129
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: qw3-235b-i-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 2
+    vcpus: 50.1
+    ram_gib: 770.25
+  initdata_file: initdata/df44985a95e2437afc477427f56a211d1dc14dc23adf64e84cc47cab4d6bb2ebccca8f910390ad9d1e8d987c53e0d424.toml
+  initdata_sha384: df44985a95e2437afc477427f56a211d1dc14dc23adf64e84cc47cab4d6bb2ebccca8f910390ad9d1e8d987c53e0d424
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: qw3-235b-t-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 2
+    vcpus: 50.1
+    ram_gib: 770.25
+  initdata_file: initdata/dd630f57bb4e672b7889cbd9287e148083c87e740c4340b4e5c24a663e737cc571b9b5b521d456da96368dc9d819d69f.toml
+  initdata_sha384: dd630f57bb4e672b7889cbd9287e148083c87e740c4340b4e5c24a663e737cc571b9b5b521d456da96368dc9d819d69f
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: qw3-5-4b-l-gcp
+  provider: gcp
+  machine_type: a3-highgpu-1g
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/414253a72361daea6dfce0b0dfb332e837323e85d53a50dbaa991fc3c897dab1211390990b093cb464f61b9bc14b6a8d.toml
+  initdata_sha384: 414253a72361daea6dfce0b0dfb332e837323e85d53a50dbaa991fc3c897dab1211390990b093cb464f61b9bc14b6a8d
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: qw3-5-4b-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/141250640b38da3336b77351c30d923662732671a1d1d4f5e69ba0b0838841fc6dd47ecb3c62c08e41a2a317c2f5c0d6.toml
+  initdata_sha384: 141250640b38da3336b77351c30d923662732671a1d1d4f5e69ba0b0838841fc6dd47ecb3c62c08e41a2a317c2f5c0d6
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: qw3-5-4b-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/844da46a74a3eb6760754433ccbe2b7623519b5ff92f3179cdf59b5b9c977f4a6d5853321f27dee022f9a42fe4397368.toml
+  initdata_sha384: 844da46a74a3eb6760754433ccbe2b7623519b5ff92f3179cdf59b5b9c977f4a6d5853321f27dee022f9a42fe4397368
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: qw3-5-35b-a3b-l-gcp
+  provider: gcp
+  machine_type: a3-highgpu-1g
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/b0debf1f014e0d689cd3dc2eb592ac0696efba0c19d290dc36d5636615a3393f563b091305c6f08e368a385fbccb04c1.toml
+  initdata_sha384: b0debf1f014e0d689cd3dc2eb592ac0696efba0c19d290dc36d5636615a3393f563b091305c6f08e368a385fbccb04c1
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: qw3-5-35b-a3b-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/8b21a131cea7fb0b4ec4ac8bbf81f6acfbc87b3ee1e84a2a10df597e7aaa35451dc8de8ab449c9eb2a3cb663ad3473e2.toml
+  initdata_sha384: 8b21a131cea7fb0b4ec4ac8bbf81f6acfbc87b3ee1e84a2a10df597e7aaa35451dc8de8ab449c9eb2a3cb663ad3473e2
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: qw3-5-35b-a3b-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/caa361883606cf660fe2a1007de00019a3e1d998d312f2be4eb75076ff10602f5b85f3a4e8b8eb7d4c9471610d787a1c.toml
+  initdata_sha384: caa361883606cf660fe2a1007de00019a3e1d998d312f2be4eb75076ff10602f5b85f3a4e8b8eb7d4c9471610d787a1c
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: qw3-vl-30b-a3b-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/1ad6a0b347f7fa984d7d4818958e12467c99a5903656417b63bc2b18f79b883c060929f63e3be11950732b070c96e064.toml
+  initdata_sha384: 1ad6a0b347f7fa984d7d4818958e12467c99a5903656417b63bc2b18f79b883c060929f63e3be11950732b070c96e064
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: qw36-27b-l-gcp
+  provider: gcp
+  machine_type: a3-highgpu-1g
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/ee9465a5844a4207846e70a76bb10a90201f2346ac3c954b1be3422e5a9a0ed981813d88c241e30b6616c352e4c7ea60.toml
+  initdata_sha384: ee9465a5844a4207846e70a76bb10a90201f2346ac3c954b1be3422e5a9a0ed981813d88c241e30b6616c352e4c7ea60
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: qw36-27b-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/3b401c4148bceebeb55a56abb09c62e055ff65d9d36a99d4c9ad1c68d8aa078ee14da0c873e2791a419e11d19532ca6e.toml
+  initdata_sha384: 3b401c4148bceebeb55a56abb09c62e055ff65d9d36a99d4c9ad1c68d8aa078ee14da0c873e2791a419e11d19532ca6e
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: qw36-27b-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/3e25133a64026e28a4027455892ce611bd2b33f8e9e4def0caf2229efbb3269c15b9536c4fe2439425e8ae5db47b3147.toml
+  initdata_sha384: 3e25133a64026e28a4027455892ce611bd2b33f8e9e4def0caf2229efbb3269c15b9536c4fe2439425e8ae5db47b3147
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: qw38-27b-l-gcp
+  provider: gcp
+  machine_type: a3-highgpu-1g
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/f0f723a0f15ca12ca43a589998926ea28bf4f2bda78d8b2c3f44e8cbbe0c2c00dd30e6c17d2e9019a6af7da86e516d00.toml
+  initdata_sha384: f0f723a0f15ca12ca43a589998926ea28bf4f2bda78d8b2c3f44e8cbbe0c2c00dd30e6c17d2e9019a6af7da86e516d00
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: qw38-27b-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/8bca09321a60d40c4d42f9972c03ff18d361e063c2e6645718650a328144bb04ead53b7acc9315477b8c428f72fe4c47.toml
+  initdata_sha384: 8bca09321a60d40c4d42f9972c03ff18d361e063c2e6645718650a328144bb04ead53b7acc9315477b8c428f72fe4c47
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: qw38-27b-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/9802ba6e6801f22c3d31b56846dad16bfa8f7d90021f8e5c035728fbae6967cbf6aa9a42b808ca69dd63f83191a6b145.toml
+  initdata_sha384: 9802ba6e6801f22c3d31b56846dad16bfa8f7d90021f8e5c035728fbae6967cbf6aa9a42b808ca69dd63f83191a6b145
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: qw4-35b-a3b-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/072ff4a572cfb6547a5867eb6e8d96f2e387f0dfc37f934f0508a983538a92aefa7e9ec3b1199f06046dc429daec347e.toml
+  initdata_sha384: 072ff4a572cfb6547a5867eb6e8d96f2e387f0dfc37f934f0508a983538a92aefa7e9ec3b1199f06046dc429daec347e
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: qw4-35b-a3b-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/a6dd8c3d1f781d6cb5b95efda2d41ec81c931f818fcdc5208a03491dd00227a4410442c67a7450cbc57784bfba001121.toml
+  initdata_sha384: a6dd8c3d1f781d6cb5b95efda2d41ec81c931f818fcdc5208a03491dd00227a4410442c67a7450cbc57784bfba001121
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: beam1-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 4
+    vcpus: 98.1
+    ram_gib: 1538.25
+  initdata_file: initdata/a7eb81e59ec1267f44e18e258d1d87ae656e37e11ef7d9bb7374966cf0a914f8a82e3a2e0660b193d71c20d9394feeab.toml
+  initdata_sha384: a7eb81e59ec1267f44e18e258d1d87ae656e37e11ef7d9bb7374966cf0a914f8a82e3a2e0660b193d71c20d9394feeab
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: n3u-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 4
+    vcpus: 98.1
+    ram_gib: 1538.25
+  initdata_file: initdata/a60bb3931201f64de0df3933b527820d5ae354a4582a92297dea4178499c0dc71cd0ab2302623ffc53ecae0cac391e50.toml
+  initdata_sha384: a60bb3931201f64de0df3933b527820d5ae354a4582a92297dea4178499c0dc71cd0ab2302623ffc53ecae0cac391e50
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: mstr3-3b-r-l-gcp
+  provider: gcp
+  machine_type: a3-highgpu-1g
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/ca5a10581524f79e32842f3fcfffca795516d0b73181da964c8cb360d49444f99a9070b3279809182ec692f408a41a07.toml
+  initdata_sha384: ca5a10581524f79e32842f3fcfffca795516d0b73181da964c8cb360d49444f99a9070b3279809182ec692f408a41a07
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: mstr3-3b-r-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/54384793db78de82cc7b67ac51d22a1624653212bb191cee6ecd1fb0e7a8870d249ef0409d1b116ee5ef69d0935860f5.toml
+  initdata_sha384: 54384793db78de82cc7b67ac51d22a1624653212bb191cee6ecd1fb0e7a8870d249ef0409d1b116ee5ef69d0935860f5
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: mstr3-3b-r-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/b1dcf107196cfc45adc784846278fae2eb59cccaef8225c9e8ea8c4aa6c76cd51a075ee3fd87bfefaa04efb2851d88e7.toml
+  initdata_sha384: b1dcf107196cfc45adc784846278fae2eb59cccaef8225c9e8ea8c4aa6c76cd51a075ee3fd87bfefaa04efb2851d88e7
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: dvs2-24b-l-gcp
+  provider: gcp
+  machine_type: a3-highgpu-1g
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/958d6e13f79b86dc1e7a992cf442699c21082cf44a0778a8ea26e0c633176254156e84df9c89709c97e9c6a25ec9852d.toml
+  initdata_sha384: 958d6e13f79b86dc1e7a992cf442699c21082cf44a0778a8ea26e0c633176254156e84df9c89709c97e9c6a25ec9852d
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: dvs2-24b-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/db30b49fdc58163567d5d29712d494f2631cca6890228b67df5525f71ccae72bdfe84105bc9b397ea1814540a2cb718c.toml
+  initdata_sha384: db30b49fdc58163567d5d29712d494f2631cca6890228b67df5525f71ccae72bdfe84105bc9b397ea1814540a2cb718c
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: dvs2-24b-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/090f5b3973bc8623966fbf4ad5e7d3918c483e50b82be34872551d8e8529dcb0d2bc37100186cfbb61079ab6acc8ccea.toml
+  initdata_sha384: 090f5b3973bc8623966fbf4ad5e7d3918c483e50b82be34872551d8e8529dcb0d2bc37100186cfbb61079ab6acc8ccea
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: lstr15-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/71968a2c84320744d4e7776be8ef46efa605074fb138176688c89512069f6362fbc4131fc7267945291fe2b038e19930.toml
+  initdata_sha384: 71968a2c84320744d4e7776be8ef46efa605074fb138176688c89512069f6362fbc4131fc7267945291fe2b038e19930
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: dsv4f0423-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 2
+    vcpus: 50.1
+    ram_gib: 770.25
+  initdata_file: initdata/2e43e7d19d08223d9ec22d514d7b64610bdd4474c4c397403eba8ca570f6a0c7d99c43c2616344d05ce69c36f8d11152.toml
+  initdata_sha384: 2e43e7d19d08223d9ec22d514d7b64610bdd4474c4c397403eba8ca570f6a0c7d99c43c2616344d05ce69c36f8d11152
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: dsv4f0731-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 2
+    vcpus: 50.1
+    ram_gib: 770.25
+  initdata_file: initdata/db2483661044b02339d589bbd7b208bd1e6042a8132a738122f13618d1f9accd4ad86e5b1892e6eaf8b3702b16c96c44.toml
+  initdata_sha384: db2483661044b02339d589bbd7b208bd1e6042a8132a738122f13618d1f9accd4ad86e5b1892e6eaf8b3702b16c96c44
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: dsv4f-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 2
+    vcpus: 50.1
+    ram_gib: 770.25
+  initdata_file: initdata/0a0730cdd2eb2c9d4a458dae128a10dc9111cde3e6c285ff488798359b7794e3e35ad5223daff4545facd9ee4c868c30.toml
+  initdata_sha384: 0a0730cdd2eb2c9d4a458dae128a10dc9111cde3e6c285ff488798359b7794e3e35ad5223daff4545facd9ee4c868c30
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: dsv41f-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 4
+    vcpus: 98.1
+    ram_gib: 1538.25
+  initdata_file: initdata/2954748bd94b9560f63f8ddad5445555f82735ce0193aca2bf7c5a67812c205a969afbdea06b3d501a1eea027d557c52.toml
+  initdata_sha384: 2954748bd94b9560f63f8ddad5445555f82735ce0193aca2bf7c5a67812c205a969afbdea06b3d501a1eea027d557c52
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: dsv41f1214-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 4
+    vcpus: 98.1
+    ram_gib: 1538.25
+  initdata_file: initdata/ea1cb2381f342c3e765d65f44d9d400c39901b4b0f7f5a1171aa0f74c99a7bcf5e168ec46f5ce3789cd3e471098c2265.toml
+  initdata_sha384: ea1cb2381f342c3e765d65f44d9d400c39901b4b0f7f5a1171aa0f74c99a7bcf5e168ec46f5ce3789cd3e471098c2265
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: glm53f-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 2
+    vcpus: 50.1
+    ram_gib: 770.25
+  initdata_file: initdata/9227a79127e7741aebd48e6c531458f6870b129c5c97c058a48a901e21d34a951af97ad399c37ebd00d8545450d6ad04.toml
+  initdata_sha384: 9227a79127e7741aebd48e6c531458f6870b129c5c97c058a48a901e21d34a951af97ad399c37ebd00d8545450d6ad04
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: glm52-nvfp4-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 4
+    vcpus: 98.1
+    ram_gib: 1538.25
+  initdata_file: initdata/76e28425b86b26cb1080cc99d85ad69ede997b52b3d21be1ef8ef786c375fb7cdf177ccf6233a4f4a17f91ab14bcf4eb.toml
+  initdata_sha384: 76e28425b86b26cb1080cc99d85ad69ede997b52b3d21be1ef8ef786c375fb7cdf177ccf6233a4f4a17f91ab14bcf4eb
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: glm53f-abl-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 4
+    vcpus: 98.1
+    ram_gib: 1538.25
+  initdata_file: initdata/c2e054f5f940ca2bd5206dc1d37f84cb7a5334d2eab17f947c97fe46e6fe3e0425d187fdf8fba6710ab24497c629e516.toml
+  initdata_sha384: c2e054f5f940ca2bd5206dc1d37f84cb7a5334d2eab17f947c97fe46e6fe3e0425d187fdf8fba6710ab24497c629e516
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: mm26f-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 2
+    vcpus: 50.1
+    ram_gib: 770.25
+  initdata_file: initdata/fa334faafe3efb9e4361a3ad55a371b6e364d8ff29bee7e1b46815fe02ac341f80ec4ff5528c606f97dc01fff3656123.toml
+  initdata_sha384: fa334faafe3efb9e4361a3ad55a371b6e364d8ff29bee7e1b46815fe02ac341f80ec4ff5528c606f97dc01fff3656123
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: mm26p-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 4
+    vcpus: 98.1
+    ram_gib: 1538.25
+  initdata_file: initdata/9b8ea330373642b87a6717fdeca01815996647bab9a76d7c40578bbf6b9bcabafb5327effbfbb36c891562356f098609.toml
+  initdata_sha384: 9b8ea330373642b87a6717fdeca01815996647bab9a76d7c40578bbf6b9bcabafb5327effbfbb36c891562356f098609
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: phi4m-l-gcp
+  provider: gcp
+  machine_type: a3-highgpu-1g
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/b504374ee75696f8e98c84735f92283660c101c3c928f13f4b83504ca4891366fa68ef6f5572d93e7a94182407fa4132.toml
+  initdata_sha384: b504374ee75696f8e98c84735f92283660c101c3c928f13f4b83504ca4891366fa68ef6f5572d93e7a94182407fa4132
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: phi4m-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/c1d7ff023a45a58efa9fbf5ed5658d6b007add88e2899a90fd22e2d0a8a04cfe8fc4ff671050559197cf7d1b3642d8a6.toml
+  initdata_sha384: c1d7ff023a45a58efa9fbf5ed5658d6b007add88e2899a90fd22e2d0a8a04cfe8fc4ff671050559197cf7d1b3642d8a6
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: phi4m-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/c44aca32e341a2e351dbddd0a092347d5551fb13e8c3e62b4e2e62b44d3d052ebde73ba0e58a34d1c1a3c897e763f948.toml
+  initdata_sha384: c44aca32e341a2e351dbddd0a092347d5551fb13e8c3e62b4e2e62b44d3d052ebde73ba0e58a34d1c1a3c897e763f948
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: gm4-31b-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/46814afd6bf0e0e366cc076267405adafc3b6006c6b153066d0e10dad930974a8ae6485cadd133c9b0a900233f6cd5f0.toml
+  initdata_sha384: 46814afd6bf0e0e366cc076267405adafc3b6006c6b153066d0e10dad930974a8ae6485cadd133c9b0a900233f6cd5f0
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: gm4-31b-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/aabbe6077a80b43021b786e22fc8bcab98c7f233db3ca7d6448175a59241c198659f5465b6a449a43853c87b1ffc0f4f.toml
+  initdata_sha384: aabbe6077a80b43021b786e22fc8bcab98c7f233db3ca7d6448175a59241c198659f5465b6a449a43853c87b1ffc0f4f
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: gm4-26b-a4b-l-gcp
+  provider: gcp
+  machine_type: a3-highgpu-1g
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/5921051aaf0baff7d2d1a54933a47d8f9ad01b1db5ebf5425c68c07ac86d251a2368c0bdb34a8dc2f87621f02c3ef210.toml
+  initdata_sha384: 5921051aaf0baff7d2d1a54933a47d8f9ad01b1db5ebf5425c68c07ac86d251a2368c0bdb34a8dc2f87621f02c3ef210
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: gm4-26b-a4b-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/b719dd9a6bf72536e0aee00b817ab852e6c9dcd6e3488d6a9ed8af76d3aa8bc1a88bc908d345d28d870444919281609a.toml
+  initdata_sha384: b719dd9a6bf72536e0aee00b817ab852e6c9dcd6e3488d6a9ed8af76d3aa8bc1a88bc908d345d28d870444919281609a
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: gm4-26b-a4b-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/ba15f28f637151423fcaef001925c2bba1b90720f67d467aa59b2d74fd7c954445a06df081d4e7d0541a0895c05ce453.toml
+  initdata_sha384: ba15f28f637151423fcaef001925c2bba1b90720f67d467aa59b2d74fd7c954445a06df081d4e7d0541a0895c05ce453
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: tgm-27b-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/3a16f641e0f996e164100cbc3b774886f4cbdca9b36ca0509cc1658101cf9a78fbd9c11739dc1340915f00edeb791465.toml
+  initdata_sha384: 3a16f641e0f996e164100cbc3b774886f4cbdca9b36ca0509cc1658101cf9a78fbd9c11739dc1340915f00edeb791465
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: tgm-4b-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/cc218a066431917a42f6b57f8d64e1e886102e1f4973f94c59a1c059acf13d0af65318ea82ece3c19bbb9d5c335c6edd.toml
+  initdata_sha384: cc218a066431917a42f6b57f8d64e1e886102e1f4973f94c59a1c059acf13d0af65318ea82ece3c19bbb9d5c335c6edd
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: tgm-12b-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/91b385f9cc2317a61340525268cdafd24a0758ed5d3c4ee872fec71c4fe6305368291de52b015dd513afc85dbb79c3c8.toml
+  initdata_sha384: 91b385f9cc2317a61340525268cdafd24a0758ed5d3c4ee872fec71c4fe6305368291de52b015dd513afc85dbb79c3c8
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: gptoss20b-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/471575833647cfd88fab057eed47068a5a5525c153b8e1f27f149673c4365d0ac79413beb08c1cb399d4a01a7c5ce03a.toml
+  initdata_sha384: 471575833647cfd88fab057eed47068a5a5525c153b8e1f27f149673c4365d0ac79413beb08c1cb399d4a01a7c5ce03a
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: gptoss20b-l-gcp
+  provider: gcp
+  machine_type: a3-highgpu-1g
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/3d07a1bf3317e1b3379cab61cdfb5824ba4c74b8e6091f874e9e805a39e4de44ca91924fd6ce840992013e5d74627124.toml
+  initdata_sha384: 3d07a1bf3317e1b3379cab61cdfb5824ba4c74b8e6091f874e9e805a39e4de44ca91924fd6ce840992013e5d74627124
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: gptoss20b-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/d3137ac6a9690a488904cc43919f812c2663e3d3a0b0ef9cb629780e2056ac7d43fba8f0c4aed6f3593d53695da174b8.toml
+  initdata_sha384: d3137ac6a9690a488904cc43919f812c2663e3d3a0b0ef9cb629780e2056ac7d43fba8f0c4aed6f3593d53695da174b8
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: gptoss20b-sg-l-gcp
+  provider: gcp
+  machine_type: a3-highgpu-1g
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/ad11c6eb4c7787d63b8638df3081cb4770e5f37fedb1fa0415bb44ee0ed1a5eff9629fda8e03e7b4dda4286d5ebd1cfd.toml
+  initdata_sha384: ad11c6eb4c7787d63b8638df3081cb4770e5f37fedb1fa0415bb44ee0ed1a5eff9629fda8e03e7b4dda4286d5ebd1cfd
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: gptoss20b-sg-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/9b9ca18cc607a732729470bd849e32a15245faf284869b022f05e73e2446abbcf2385bb90755450ae0cecc439f379f72.toml
+  initdata_sha384: 9b9ca18cc607a732729470bd849e32a15245faf284869b022f05e73e2446abbcf2385bb90755450ae0cecc439f379f72
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: gptoss20b-sg-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/03bd389b36a3ba0760112e37f3721753962e2d8d0462c3003105bb3b019cf32e73bfc0861e4d94cf98afac6727df32da.toml
+  initdata_sha384: 03bd389b36a3ba0760112e37f3721753962e2d8d0462c3003105bb3b019cf32e73bfc0861e4d94cf98afac6727df32da
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: inks-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 2
+    vcpus: 50.1
+    ram_gib: 770.25
+  initdata_file: initdata/8563232c4e5bd31fdaf24d7173d126977e6652393dfdb49ce8848e8bc49693014cc4760eea1478581775932a44ec717f.toml
+  initdata_sha384: 8563232c4e5bd31fdaf24d7173d126977e6652393dfdb49ce8848e8bc49693014cc4760eea1478581775932a44ec717f
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: inks2-mini-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/69588226aac30166699aa61e1ce725de023cb233c1a34d86b0cc84b1fc1636765a385cccbeee0c1cea873380a7ac6bc2.toml
+  initdata_sha384: 69588226aac30166699aa61e1ce725de023cb233c1a34d86b0cc84b1fc1636765a385cccbeee0c1cea873380a7ac6bc2
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: ct2603-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/fbf1eee9667efb41baa1ba2ad13ec66efddce9278f8d776bd00ebe6422d43ea49cbe431818e132435672cf462adb368a.toml
+  initdata_sha384: fbf1eee9667efb41baa1ba2ad13ec66efddce9278f8d776bd00ebe6422d43ea49cbe431818e132435672cf462adb368a
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: ct2603-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/8d1e63000a8dbbedafea4191b448053e0131c6920855357e91a23efd9a9481a6c18328122d2193f909df40574174d6aa.toml
+  initdata_sha384: 8d1e63000a8dbbedafea4191b448053e0131c6920855357e91a23efd9a9481a6c18328122d2193f909df40574174d6aa
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: cta2605-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/71d7efec7ea0f233247b1f381c09f11072fca7bd0d7e43f5a5f8d8f229b90c2c9a7c4db7b9d5aace8107b56020b615fd.toml
+  initdata_sha384: 71d7efec7ea0f233247b1f381c09f11072fca7bd0d7e43f5a5f8d8f229b90c2c9a7c4db7b9d5aace8107b56020b615fd
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: cta2605-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/f16d8a6567b0f5615bdbb61cbf2c9c447347fa0df15948759d789260155501ffccf9c6153ffe9594e6138cd8bfb2b8ab.toml
+  initdata_sha384: f16d8a6567b0f5615bdbb61cbf2c9c447347fa0df15948759d789260155501ffccf9c6153ffe9594e6138cd8bfb2b8ab
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: cts426m-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/5d0a6f45bff9eab1eb5abcb1ab3d91fc0e7d49e2e71a492c469295d6ba39092ca014e6f53c505a9e6b1e354e47c172dd.toml
+  initdata_sha384: 5d0a6f45bff9eab1eb5abcb1ab3d91fc0e7d49e2e71a492c469295d6ba39092ca014e6f53c505a9e6b1e354e47c172dd
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: ct-2-0-nano-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/0355d93ae3aeed78fc00291a5c157bb1b735d707c414f18979ebfd34ad6ee4eeda027d64d2960a52ef0f9723d50f6f54.toml
+  initdata_sha384: 0355d93ae3aeed78fc00291a5c157bb1b735d707c414f18979ebfd34ad6ee4eeda027d64d2960a52ef0f9723d50f6f54
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: ct-2-0-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/b4b0d4062f9b3588c59f6a3257dfd55301d58fc697b509d433380767c3d00297d4eff716c9cb6ff6121ce9f3a18c87b2.toml
+  initdata_sha384: b4b0d4062f9b3588c59f6a3257dfd55301d58fc697b509d433380767c3d00297d4eff716c9cb6ff6121ce9f3a18c87b2
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: diarization-l-azure
+  provider: azure
+  machine_type: Standard_NCC40ads_H100_v5
+  peerpod_spec:
+    podvm_image_tag: podvm-ubuntu-release-0-3-1-cohere-2
+  initdata_file: initdata/103bcdf8c5836fd7632f90b5457d48e6076d5d5b41b3e34696c85cc1c49fb0f32ed54215435fdca1b6afc2caa3af424a.toml
+  initdata_sha384: 103bcdf8c5836fd7632f90b5457d48e6076d5d5b41b3e34696c85cc1c49fb0f32ed54215435fdca1b6afc2caa3af424a
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
+- model: diarization-xl
+  provider: oci
+  machine_type: BM.GPU.B200.8
+  baremetal_spec:
+    kata_guest_digest: sha256:26f242804d23f4a86feba1d0e9ba4686758e8f644ee00869fa024616ec625ab9
+    gpus: 1
+    vcpus: 26.1
+    ram_gib: 386.25
+  initdata_file: initdata/2351f11009ad0ce9cb71bd2c4c1045b8ec9423d87800be394a9eb46c69d5d08866388cf960f3a4134e4f8b4aaf5c6729.toml
+  initdata_sha384: 2351f11009ad0ce9cb71bd2c4c1045b8ec9423d87800be394a9eb46c69d5d08866388cf960f3a4134e4f8b4aaf5c6729
+  added: '2026-12-24'
+  sources:
+  - f8cef9b4aedfe526e702844e03b0111f7397a378
